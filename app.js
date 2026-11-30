@@ -1,0 +1,451 @@
+(function () {
+  "use strict";
+
+  var data = window.HN;
+  var sections = data.sections;
+  var items = [];
+  sections.forEach(function (section) {
+    section.items.forEach(function (item) {
+      items.push(Object.assign({}, item, { section: section.id, sectionTitle: section.title }));
+    });
+  });
+
+  var STORE = "hn.v1";
+  var state = load();
+  var app = document.getElementById("app");
+  var lastScreen = { name: "home" };
+
+  function load() {
+    var base = { learned: [], stats: {}, best: null, installDismissed: false };
+    try {
+      var raw = JSON.parse(localStorage.getItem(STORE) || "{}");
+      return {
+        learned: Array.isArray(raw.learned) ? raw.learned : [],
+        stats: raw.stats && typeof raw.stats === "object" ? raw.stats : {},
+        best: raw.best || null,
+        installDismissed: !!raw.installDismissed
+      };
+    } catch (error) {
+      return base;
+    }
+  }
+
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (error) {}
+  }
+
+  function ar(value) {
+    return String(value).replace(/[0-9]/g, function (digit) { return "٠١٢٣٤٥٦٧٨٩"[Number(digit)]; });
+  }
+
+
+  var ICONS = {
+    bell: '<path d="M12 4a5 5 0 0 0-5 5v3l-1.6 2.6h13.2L17 12V9a5 5 0 0 0-5-5Z"/><path d="M9.8 17.4a2.2 2.2 0 0 0 4.4 0"/>',
+    receipt: '<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2Z"/><path d="M9.5 8h5M9.5 11.5h5"/>',
+    calendar: '<rect x="3.5" y="5.5" width="17" height="14.5" rx="2.5"/><path d="M8 3.2v4.2M16 3.2v4.2M3.5 10.2h17"/>',
+    restaurant: '<path d="M8 3.2v7.6a2.1 2.1 0 0 0 4.2 0V3.2"/><path d="M10.1 10.8V20.8"/><path d="M16.2 3.2c1.9 1 2 3.6 2 5.4s-.8 2.7-2 2.9v9.3"/>',
+    bar: '<path d="M4 4.5h16L12 14Z"/><path d="M12 14v6.5M8.5 20.8h7"/>',
+    bed: '<path d="M3 19.5V9"/><path d="M3 14.2h18V19.5"/><path d="M7.5 14.2V9.6h6a3.2 3.2 0 0 1 3.2 3.2v1.4"/>',
+    spa: '<path d="M12 3.2c4 3 6 6 6 8.9a6 6 0 0 1-12 0c0-2.9 2-5.9 6-8.9Z"/><path d="M12 21v-6"/>',
+    beach: '<path d="M3.2 12.2a8.8 8.8 0 0 1 17.6 0Z"/><path d="M12 12.2v6.4a2.1 2.1 0 0 0 4.2 0"/>',
+    shield: '<path d="M12 3.2 19 6v6.2c0 4.1-3 7.2-7 9-4-1.8-7-4.9-7-9V6Z"/><path d="M9.3 12.2l2 2 3.4-3.6"/>',
+    concierge: '<circle cx="12" cy="8.2" r="3.2"/><path d="M4.8 21a7.2 7.2 0 0 1 14.4 0"/>'
+  };
+
+  function icon(name, size) {
+    var body = ICONS[name] || ICONS.bell;
+    return '<svg viewBox="0 0 24 24" width="' + (size || 20) + '" height="' + (size || 20) + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
+  }
+
+  function isLearned(id) { return state.learned.indexOf(id) !== -1; }
+
+  function learnedCount() { return state.learned.length; }
+
+  function pct(part, whole) { return whole ? Math.round((part / whole) * 100) : 0; }
+
+  function esc(text) {
+    return String(text).replace(/[&<>"]/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch];
+    });
+  }
+
+  /* ---------- audio (device voice, not a recording) ---------- */
+
+  var voiceCache = null;
+  function voices() {
+    if (voiceCache && voiceCache.length) return voiceCache;
+    if (!("speechSynthesis" in window)) return [];
+    voiceCache = window.speechSynthesis.getVoices() || [];
+    return voiceCache;
+  }
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.onvoiceschanged = function () { voiceCache = window.speechSynthesis.getVoices() || []; };
+  }
+
+  function speak(text, lang) {
+    if (!("speechSynthesis" in window)) return { ok: false, reason: "المتصفح ده مش بيدعم النطق." };
+    var list = voices();
+    var voice = list.filter(function (v) { return (v.lang || "").toLowerCase().indexOf(lang.slice(0, 2)) === 0; })[0];
+    if (!voice) return { ok: false, reason: "مفيش صوت " + langName(lang) + " متسطب على الجهاز." };
+    try {
+      window.speechSynthesis.cancel();
+      var utter = new SpeechSynthesisUtterance(text);
+      utter.voice = voice;
+      utter.lang = voice.lang;
+      utter.rate = 0.9;
+      window.speechSynthesis.speak(utter);
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, reason: "النطق مش متاح دلوقتي." };
+    }
+  }
+
+  function langName(lang) {
+    return lang.indexOf("ru") === 0 ? "روسي" : lang.indexOf("it") === 0 ? "إيطالي" : "إنجليزي";
+  }
+
+  /* ---------- shared bits ---------- */
+
+  function header(title, backTo) {
+    return (
+      '<header class="bar">' +
+        (backTo ? '<a class="bar-back" href="#/' + backTo + '" aria-label="رجوع">‹</a>' : '<span class="bar-mark">ه</span>') +
+        '<span class="bar-title">' + esc(title) + "</span>" +
+        '<span class="bar-dot"></span>' +
+      "</header>"
+    );
+  }
+
+  function toast(message) {
+    var node = document.getElementById("toast");
+    if (!node) {
+      node = document.createElement("div");
+      node.id = "toast";
+      node.className = "toast";
+      document.body.appendChild(node);
+    }
+    node.textContent = message;
+    node.classList.add("toast-on");
+    clearTimeout(node.timer);
+    node.timer = setTimeout(function () { node.classList.remove("toast-on"); }, 2400);
+  }
+
+  /* ---------- screens ---------- */
+
+  function homeScreen() {
+    var tiles = data.departments.map(function (dept) {
+      if (dept.ready) {
+        return (
+          '<a class="tile" href="#/dept/' + dept.id + '">' +
+            '<span class="tile-badge">' + icon(dept.icon) + "</span>" +
+            '<span class="tile-name">' + esc(dept.name) + "</span>" +
+            '<span class="tile-count">' + ar(items.length) + " كلمة وجملة</span>" +
+          "</a>"
+        );
+      }
+      return (
+        '<div class="tile tile-off">' +
+          '<span class="tile-badge tile-badge-off">' + icon(dept.icon) + "</span>" +
+          '<span class="tile-name">' + esc(dept.name) + "</span>" +
+          '<span class="tile-count">قريبًا</span>' +
+        "</div>"
+      );
+    }).join("");
+
+    var installHint = "";
+    if (!state.installDismissed && !isStandalone() && isIos()) {
+      installHint =
+        '<div class="hint">' +
+          "<p>عشان يبقى تطبيق على الشاشة الرئيسية: زرار المشاركة في سفاري ← «إضافة إلى الشاشة الرئيسية».</p>" +
+          '<button type="button" class="hint-x" data-action="dismiss-install">تمام</button>' +
+        "</div>";
+    }
+
+    return (
+      header("هنتعلم") +
+      '<main class="body">' +
+        installHint +
+        '<div class="progress-card">' +
+          '<div class="progress-head"><span>حفظت</span><b>' + ar(learnedCount()) + " من " + ar(items.length) + "</b></div>" +
+          '<div class="progress"><span style="width:' + pct(learnedCount(), items.length) + '%"></span></div>' +
+        "</div>" +
+        '<p class="h">اختار قسمك</p>' +
+        '<p class="p">كلمات وجمل من شغلك اليومي، بالعربي والروسي والإيطالي والإنجليزي.</p>' +
+        '<div class="grid">' + tiles + "</div>" +
+        '<p class="note">قسم الاستقبال جاهز دلوقتي، وباقي الأقسام بتتضاف دفعة دفعة.</p>' +
+      "</main>" +
+      nav("home")
+    );
+  }
+
+  function deptScreen(id) {
+    var dept = data.departments.filter(function (d) { return d.id === id; })[0];
+    if (!dept || !dept.ready) {
+      return header("قريبًا", "") + '<main class="body"><p class="h">القسم ده لسه بيتجهز</p><p class="p">هنضيفه في الدفعة اللي جاية.</p></main>' + nav("home");
+    }
+    var rows = sections.map(function (section) {
+      var startIndex = items.findIndex(function (item) { return item.section === section.id; });
+      var done = section.items.filter(function (item) { return isLearned(item.id); }).length;
+      return (
+        '<a class="row" href="#/cards/' + startIndex + '">' +
+          '<span class="row-n">' + ar(done) + " من " + ar(section.items.length) + "</span>" +
+          '<span class="row-text"><span class="row-ar">' + esc(section.title) + "</span>" +
+          '<span class="row-sub">' + ar(section.items.length) + " مدخل</span></span>" +
+          '<span class="row-go">›</span>' +
+        "</a>"
+      );
+    }).join("");
+
+    return (
+      header(dept.name, "") +
+      '<main class="body">' +
+        '<p class="h">' + esc(dept.name) + "</p>" +
+        '<p class="p">' + ar(items.length) + " مدخل بالعربي والروسي والإيطالي والإنجليزي.</p>" +
+        '<div class="actions">' +
+          '<a class="btn" href="#/cards/0">ابدأ الكلمات</a>' +
+          '<a class="btn btn-ghost" href="#/quiz">اختبرني</a>' +
+        "</div>" +
+        '<div class="list">' + rows + "</div>" +
+        '<p class="note">النطق بالحروف العربية تقريبي، والروسي والإيطالي محتاجين مراجعة من حد ابن اللغة.</p>' +
+      "</main>" +
+      nav("learn")
+    );
+  }
+
+  function cardsScreen(start) {
+    var index = Math.min(Math.max(Number(start) || 0, 0), items.length - 1);
+    var item = items[index];
+    var learned = isLearned(item.id);
+    var langs = [
+      { tag: "RU", code: "ru-RU", text: item.ru, pron: item.ruP },
+      { tag: "IT", code: "it-IT", text: item.it, pron: item.itP },
+      { tag: "EN", code: "en-US", text: item.en, pron: "" }
+    ];
+    var langRows = langs.map(function (line) {
+      return (
+        '<section class="lang">' +
+          '<div class="lang-head"><span class="tag">' + line.tag + "</span>" +
+            '<button type="button" class="speak" data-speak="' + esc(line.text) + '" data-lang="' + line.code + '" aria-label="نطق آلي">🔊</button>' +
+          "</div>" +
+          '<p class="lang-text" dir="ltr">' + esc(line.text) + "</p>" +
+          (line.pron ? '<p class="lang-pron">' + esc(line.pron) + "</p>" : "") +
+        "</section>"
+      );
+    }).join("");
+
+    return (
+      header("بطاقة الكلمة", "dept/reception") +
+      '<main class="body">' +
+        '<div class="progress"><span style="width:' + pct(index + 1, items.length) + '%"></span></div>' +
+        '<div class="count-row"><span>بطاقة ' + ar(index + 1) + " من " + ar(items.length) + '</span><span class="count-pill">' + esc(item.sectionTitle) + "</span></div>" +
+        '<div class="card-word" id="card-word">' +
+          '<p class="word">' + esc(item.ar) + "</p>" +
+          '<p class="word-sub">' + (learned ? "محفوظة" : "لسه") + "</p>" +
+        "</div>" +
+        langRows +
+        '<div class="actions">' +
+          '<button type="button" class="btn" data-action="mark" data-id="' + item.id + '" data-index="' + index + '">' + (learned ? "اللي بعدها" : "حفظتها، اللي بعدها") + "</button>" +
+          '<button type="button" class="btn btn-ghost" data-action="prev" data-index="' + index + '">اللي قبلها</button>' +
+        "</div>" +
+        '<p class="note">الصوت هنا نطق آلي من صوت الجهاز، مش تسجيل بشري. التسجيلات الحقيقية هتتضاف بعد مراجعة النطق.</p>' +
+      "</main>" +
+      nav("learn")
+    );
+  }
+
+  var quiz = null;
+
+  function buildQuiz() {
+    var pool = items.slice();
+    var questions = [];
+    var count = Math.min(10, pool.length);
+    var used = [];
+    while (questions.length < count) {
+      var pick = pool[Math.floor(Math.random() * pool.length)];
+      if (used.indexOf(pick.id) !== -1) continue;
+      used.push(pick.id);
+      var useItalian = Math.random() < 0.4;
+      var key = useItalian ? "it" : "ru";
+      var others = pool.filter(function (other) { return other.id !== pick.id; });
+      var options = [pick[key]];
+      while (options.length < 3) {
+        var other = others[Math.floor(Math.random() * others.length)][key];
+        if (options.indexOf(other) === -1) options.push(other);
+      }
+      options.sort(function () { return Math.random() - 0.5; });
+      questions.push({ id: pick.id, ar: pick.ar, lang: useItalian ? "it-IT" : "ru-RU", label: useItalian ? "بالإيطالي" : "بالروسي", answer: pick[key], options: options });
+    }
+    return { questions: questions, step: 0, picked: null, score: 0, done: false };
+  }
+
+  function quizScreen() {
+    if (!quiz) quiz = buildQuiz();
+    var current = quiz.questions[quiz.step];
+
+    if (quiz.done) {
+      var bestText = state.best ? ar(state.best) + " من " + ar(quiz.questions.length) : "—";
+      return (
+        header("النتيجة", "dept/reception") +
+        '<main class="body">' +
+          '<div class="score"><p class="score-n">' + ar(quiz.score) + " / " + ar(quiz.questions.length) + "</p>" +
+            '<p class="p">أفضل نتيجة: ' + bestText + "</p></div>" +
+          '<div class="actions">' +
+            '<button type="button" class="btn" data-action="quiz-again">جولة تانية</button>' +
+            '<a class="btn btn-ghost" href="#/cards/0">راجع الكلمات</a>' +
+          "</div>" +
+        "</main>" +
+        nav("quiz")
+      );
+    }
+
+    var options = current.options.map(function (option) {
+      var cls = "opt";
+      if (quiz.picked) {
+        if (option === current.answer) cls += " opt-ok";
+        else if (option === quiz.picked) cls += " opt-bad";
+      }
+      return '<button type="button" class="' + cls + '" data-answer="' + esc(option) + '">' + esc(option) + "</button>";
+    }).join("");
+
+    var feedback = "";
+    if (quiz.picked) {
+      var correct = quiz.picked === current.answer;
+      feedback = '<p class="' + (correct ? "ok" : "bad") + '">' + (correct ? "صح" : "الصح: " + esc(current.answer)) + "</p>";
+    }
+
+    return (
+      header("اختبر نفسك", "dept/reception") +
+      '<main class="body">' +
+        '<div class="progress"><span style="width:' + pct(quiz.step + 1, quiz.questions.length) + '%"></span></div>' +
+        '<div class="count-row"><span>سؤال ' + ar(quiz.step + 1) + " من " + ar(quiz.questions.length) + '</span><span class="count-pill">صح ' + ar(quiz.score) + "</span></div>" +
+        '<p class="q">إزاي تقول «' + esc(current.ar) + "» " + current.label + "؟</p>" +
+        '<div class="opts">' + options + "</div>" +
+        feedback +
+        (quiz.picked
+          ? '<div class="actions"><button type="button" class="btn" data-action="quiz-next">اللي بعده</button></div>'
+          : '<p class="note">اختار إجابة.</p>') +
+      "</main>" +
+      nav("quiz")
+    );
+  }
+
+  function nav(active) {
+    return (
+      '<nav class="nav">' +
+        '<a class="nav-item' + (active === "home" ? " on" : "") + '" href="#/">الرئيسية</a>' +
+        '<a class="nav-item' + (active === "learn" ? " on" : "") + '" href="#/dept/reception">الكلمات</a>' +
+        '<a class="nav-item' + (active === "quiz" ? " on" : "") + '" href="#/quiz">اختبرني</a>' +
+      "</nav>"
+    );
+  }
+
+  /* ---------- routing ---------- */
+
+  function render() {
+    var hash = location.hash.replace(/^#\/?/, "");
+    var parts = hash.split("/").filter(Boolean);
+    var html;
+    var scrollTop = true;
+    if (!parts.length) { html = homeScreen(); lastScreen = { name: "home" }; }
+    else if (parts[0] === "dept") { html = deptScreen(parts[1]); lastScreen = { name: "dept" }; }
+    else if (parts[0] === "cards") { html = cardsScreen(parts[1] || 0); lastScreen = { name: "cards" }; scrollTop = false; }
+    else if (parts[0] === "quiz") { html = quizScreen(); lastScreen = { name: "quiz" }; scrollTop = false; }
+    else { html = homeScreen(); lastScreen = { name: "home" }; }
+    app.innerHTML = html;
+    if (scrollTop) window.scrollTo(0, 0);
+    bindSwipe();
+  }
+
+  function go(path) {
+    if (location.hash === "#" + path) render();
+    else location.hash = path;
+  }
+
+  function bindSwipe() {
+    var node = document.getElementById("card-word");
+    if (!node) return;
+    var startX = null;
+    node.addEventListener("touchstart", function (event) { startX = event.touches[0].clientX; }, { passive: true });
+    node.addEventListener("touchend", function (event) {
+      if (startX === null) return;
+      var delta = event.changedTouches[0].clientX - startX;
+      startX = null;
+      if (Math.abs(delta) < 60) return;
+      var current = Number((location.hash.match(/cards\/(\d+)/) || [])[1] || 0);
+      var next = delta < 0 ? current + 1 : current - 1;
+      if (next < 0) next = 0;
+      if (next > items.length - 1) next = items.length - 1;
+      go("/cards/" + next);
+    }, { passive: true });
+  }
+
+  document.addEventListener("click", function (event) {
+    var target = event.target.closest("[data-action], [data-answer], [data-speak]");
+    if (!target) return;
+
+    if (target.hasAttribute("data-speak")) {
+      var result = speak(target.getAttribute("data-speak"), target.getAttribute("data-lang"));
+      if (!result.ok) toast(result.reason);
+      return;
+    }
+
+    if (target.hasAttribute("data-answer")) {
+      if (quiz && quiz.picked) return;
+      quiz.picked = target.getAttribute("data-answer");
+      var current = quiz.questions[quiz.step];
+      var correct = quiz.picked === current.answer;
+      if (correct) quiz.score += 1;
+      var stat = state.stats[current.id] || { right: 0, wrong: 0 };
+      if (correct) stat.right += 1; else stat.wrong += 1;
+      state.stats[current.id] = stat;
+      if (correct && !isLearned(current.id)) state.learned.push(current.id);
+      save();
+      render();
+      return;
+    }
+
+    var action = target.getAttribute("data-action");
+    if (action === "mark") {
+      var id = target.getAttribute("data-id");
+      var index = Number(target.getAttribute("data-index"));
+      if (!isLearned(id)) { state.learned.push(id); save(); }
+      go("/cards/" + Math.min(index + 1, items.length - 1));
+    } else if (action === "prev") {
+      var at = Number(target.getAttribute("data-index"));
+      go("/cards/" + Math.max(at - 1, 0));
+    } else if (action === "quiz-next") {
+      quiz.picked = null;
+      if (quiz.step + 1 >= quiz.questions.length) {
+        quiz.done = true;
+        if (!state.best || quiz.score > state.best) { state.best = quiz.score; save(); }
+      } else {
+        quiz.step += 1;
+      }
+      render();
+    } else if (action === "quiz-again") {
+      quiz = buildQuiz();
+      render();
+    } else if (action === "dismiss-install") {
+      state.installDismissed = true;
+      save();
+      render();
+    }
+  });
+
+  function isStandalone() {
+    return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  }
+
+  function isIos() {
+    return /iphone|ipad|ipod/i.test(navigator.userAgent);
+  }
+
+  window.addEventListener("hashchange", render);
+  render();
+
+  if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    });
+  }
+})();
