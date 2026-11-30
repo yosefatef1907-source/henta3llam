@@ -1,4 +1,4 @@
-const CACHE = "henta3llam-v2";
+const CACHE = "henta3llam-v3";
 const ASSETS = [
   "./",
   "./index.html",
