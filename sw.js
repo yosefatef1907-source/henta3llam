@@ -1,4 +1,4 @@
-const CACHE = 'hotelpro-v5';
+const CACHE = 'hotelpro-v6';
 const SHELL = ['./','./index.html','./styles.css','./app.js','./admin.js','./api.js','./seed.js','./manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
