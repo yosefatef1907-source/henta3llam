@@ -140,8 +140,26 @@
   }
 
   /* ---------- speech ---------- */
-  function speak(text, lang, slow) {
+  function setPlaying(btn, on) {
+    if (!btn || !btn.classList) return;
+    if (on) {
+      if (btn.classList.contains('playing')) return;
+      btn.setAttribute('data-orig', btn.innerHTML);
+      btn.classList.add('playing');
+      if (!btn.classList.contains('slow')) btn.innerHTML = '<span class="eq"><i></i><i></i><i></i></span>';
+    } else {
+      const o = btn.getAttribute('data-orig');
+      if (o !== null) { btn.innerHTML = o; btn.removeAttribute('data-orig'); }
+      btn.classList.remove('playing');
+    }
+  }
+
+  function speak(text, lang, slow, btn) {
     if (!('speechSynthesis' in window)) { toast('الصوت مش متاح على الجهاز ده'); return; }
+    // show the playing state straight away, so a tap always gives a visible answer
+    setPlaying(btn, true);
+    let done = false;
+    const stop = function () { if (done) return; done = true; setPlaying(btn, false); };
     try {
       const synth = window.speechSynthesis;
       synth.cancel();
@@ -152,8 +170,16 @@
       const base = String(lang || '').split('-')[0].toLowerCase();
       const v = (synth.getVoices() || []).filter(function (x) { return x.lang && x.lang.toLowerCase().indexOf(base) === 0; })[0];
       if (v) u.voice = v;
+      u.onstart = function () { setPlaying(btn, true); };
+      u.onend = stop;
+      u.onerror = function (e) {
+        stop();
+        const err = (e && e.error) || '';
+        if (err && err !== 'interrupted' && err !== 'canceled') toast('الصوت مش شغال على الجهاز ده');
+      };
       synth.speak(u);   // stays synchronous: iOS only allows speak() inside the tap gesture
-    } catch (e) { toast('الصوت مش متاح'); }
+      setTimeout(stop, Math.max(2500, String(text || '').length * 130));
+    } catch (e) { stop(); toast('الصوت مش متاح'); }
   }
 
   // iOS fills the voice list asynchronously; warm it so the first tap already has a voice
@@ -592,7 +618,7 @@
 
     if (a === 'logout') { api.logout(); state.profile = null; state.ready = false; location.hash = '#/'; render(); return; }
 
-    if (a === 'say') { speak(el.dataset.t, el.dataset.l, el.dataset.slow === '1'); return; }
+    if (a === 'say') { speak(el.dataset.t, el.dataset.l, el.dataset.slow === '1', el); return; }
 
     if (a === 'save') { toggleSaved(el.dataset.k, el.dataset.id); render(); return; }
     if (a === 'unsave') { toggleSaved(el.dataset.k, el.dataset.id); render(); return; }
