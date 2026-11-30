@@ -249,7 +249,7 @@
     var langRows = langs.map(function (line) {
       return (
         '<div class="lrow">' +
-          '<span class="lrow-tag">' + line.tag + "</span>" +
+          '<span class="lrow-tag lrow-tag-' + line.tag.toLowerCase() + '">' + line.tag + "</span>" +
           '<div class="lrow-main">' +
             (line.pron
               ? '<p class="lrow-pron">' + esc(line.pron) + '</p><p class="lrow-text" dir="ltr">' + esc(line.text) + "</p>"
