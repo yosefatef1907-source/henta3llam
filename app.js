@@ -112,7 +112,19 @@
   }
 
   /* ---------- content index ---------- */
+  function mergeSeed(c) {
+    const s = window.HP_SEED;
+    if (!s || s === c) return c;
+    ['sections', 'items', 'questions', 'dialogues', 'lines'].forEach(function (k) {
+      const have = {};
+      (c[k] || []).forEach(function (r) { have[r.id] = 1; });
+      c[k] = c[k] || [];
+      (s[k] || []).forEach(function (r) { if (!have[r.id]) c[k].push(r); });
+    });
+    return c;
+  }
   function indexContent(c) {
+    c = mergeSeed(c);
     const idx = { dept: {}, sections: {}, items: {}, questions: {}, dialogues: {}, line: {},
       sectionsByDept: {}, itemsBySection: {}, questionsByDept: {}, dialoguesByDept: {}, linesByDialogue: {} };
     (c.departments || []).forEach(function (d) { idx.dept[d.id] = d; });
@@ -206,6 +218,23 @@
       '</div>';
   }
 
+  function repliesHTML(row) {
+    if (!row.replies || !row.replies.length) return '';
+    let h = '<div class="reps"><div class="reps-h">الرد المناسب</div>';
+    row.replies.forEach(function (r) {
+      h += '<div class="rep">' +
+        '<div class="rep-top"><span class="who">' + esc(r.role_ar || '') + '</span>' +
+        '<button class="icobtn" data-a="say" data-t="' + esc(r.ar) + '" data-l="ar-EG">' + icon('play', 15) + '</button>' +
+        '<button class="icobtn slow" data-a="say" data-t="' + esc(r.ar) + '" data-l="ar-EG" data-slow="1">بطيء</button></div>' +
+        '<div class="rep-ar">' + esc(r.ar) + '</div>' +
+        langRow('ru', r.ru, r.ru_pron, 'question', row.id) +
+        langRow('it', r.it, r.it_pron, 'question', row.id) +
+        langRow('en', r.en, '', 'question', row.id) +
+        '</div>';
+    });
+    return h + '</div>';
+  }
+
   function cardHTML(row, kind, opts) {
     opts = opts || {};
     const savedOn = state.saved.has(key(kind, row.id));
@@ -218,6 +247,7 @@
       langRow('ru', row.ru, row.ru_pron, kind, row.id, opts.pronClass) +
       langRow('it', row.it, row.it_pron, kind, row.id, opts.pronClass) +
       langRow('en', row.en, '', kind, row.id, opts.pronClass) +
+      repliesHTML(row) +
       '</div>';
   }
 
