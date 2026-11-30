@@ -223,8 +223,8 @@
       '<p class="lead">اكتب كود الفندق واسمك وقسمك عشان نفتح المحتوى.</p>' +
       (err ? '<div class="err">' + esc(err) + '</div>' : '') +
       '<div class="card">' +
-      '<div class="field"><label>كود الفندق</label><input id="join-code" placeholder="HOTEL2026" style="direction:ltr;text-align:left"></div>' +
-      '<div class="field"><label>اسمك</label><input id="join-name" placeholder="الاسم"></div>' +
+      '<div class="field"><label>كود الفندق</label><input id="join-code" placeholder="HOTEL2026" style="direction:ltr;text-align:left" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false"></div>' +
+      '<div class="field"><label>اسمك</label><input id="join-name" placeholder="الاسم" value="' + esc(state.joinName || '') + '"></div>' +
       '<div class="field"><label>القسم</label><select id="join-dept">' + depts + '</select></div>' +
       '<button class="btn primary wide" data-a="join">فتح المحتوى</button>' +
       '</div>' +
@@ -564,13 +564,15 @@
     }
 
     if (a === 'join') {
-      const code = ($('#join-code') || {}).value || '';
+      const code = String((($('#join-code') || {}).value) || '').trim().toUpperCase();
       const name = ($('#join-name') || {}).value || '';
       const dept = ($('#join-dept') || {}).value || '';
+      state.joinName = name.trim();
+      if (!code) { state.joinErr = 'اكتب كود الفندق اللي اتدالك من الإدارة.'; render(); return; }
       try {
-        const ok = await api.join(code.trim(), name.trim(), dept);
+        const ok = await api.join(code, name.trim(), dept);
         if (!ok) { state.joinErr = 'الكود غلط، جرب تاني'; render(); return; }
-        state.joinErr = null;
+        state.joinErr = null; state.joinName = '';
         await boot();
       } catch (err) { state.joinErr = err.message; render(); }
       return;
