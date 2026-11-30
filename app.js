@@ -266,14 +266,16 @@
       used.push(pick.id);
       var useItalian = Math.random() < 0.4;
       var key = useItalian ? "it" : "ru";
+      var keyP = useItalian ? "itP" : "ruP";
       var others = pool.filter(function (other) { return other.id !== pick.id; });
-      var options = [pick[key]];
+      var options = [{ text: pick[key], pron: pick[keyP] }];
       while (options.length < 3) {
-        var other = others[Math.floor(Math.random() * others.length)][key];
-        if (options.indexOf(other) === -1) options.push(other);
+        var other = others[Math.floor(Math.random() * others.length)];
+        var seen = options.some(function (option) { return option.text === other[key]; });
+        if (!seen) options.push({ text: other[key], pron: other[keyP] });
       }
       options.sort(function () { return Math.random() - 0.5; });
-      questions.push({ id: pick.id, ar: pick.ar, lang: useItalian ? "it-IT" : "ru-RU", label: useItalian ? "بالإيطالي" : "بالروسي", answer: pick[key], options: options });
+      questions.push({ id: pick.id, ar: pick.ar, lang: useItalian ? "it-IT" : "ru-RU", label: useItalian ? "بالإيطالي" : "بالروسي", answer: pick[key], answerPron: pick[keyP], options: options });
     }
     return { questions: questions, step: 0, picked: null, score: 0, done: false };
   }
@@ -301,16 +303,22 @@
     var options = current.options.map(function (option) {
       var cls = "opt";
       if (quiz.picked) {
-        if (option === current.answer) cls += " opt-ok";
-        else if (option === quiz.picked) cls += " opt-bad";
+        if (option.text === current.answer) cls += " opt-ok";
+        else if (option.text === quiz.picked) cls += " opt-bad";
       }
-      return '<button type="button" class="' + cls + '" data-answer="' + esc(option) + '">' + esc(option) + "</button>";
+      return '<button type="button" class="' + cls + '" data-answer="' + esc(option.text) + '">' +
+        '<span class="opt-text" dir="ltr">' + esc(option.text) + "</span>" +
+        '<span class="opt-pron">' + esc(option.pron) + "</span>" +
+      "</button>";
     }).join("");
 
     var feedback = "";
     if (quiz.picked) {
       var correct = quiz.picked === current.answer;
-      feedback = '<p class="' + (correct ? "ok" : "bad") + '">' + (correct ? "صح" : "الصح: " + esc(current.answer)) + "</p>";
+      feedback = '<div class="' + (correct ? "ok" : "bad") + '">' + (correct ? "<p>صح</p>" : "<p>الصح:</p>") +
+        '<p class="fb-text" dir="ltr">' + esc(current.answer) + "</p>" +
+        '<p class="fb-pron">' + esc(current.answerPron) + "</p>" +
+      "</div>";
     }
 
     return (
