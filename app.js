@@ -16,11 +16,12 @@
   var lastScreen = { name: "home" };
 
   function load() {
-    var base = { learned: [], stats: {}, best: null, installDismissed: false };
+    var base = { learned: [], saved: [], stats: {}, best: null, installDismissed: false };
     try {
       var raw = JSON.parse(localStorage.getItem(STORE) || "{}");
       return {
         learned: Array.isArray(raw.learned) ? raw.learned : [],
+        saved: Array.isArray(raw.saved) ? raw.saved : [],
         stats: raw.stats && typeof raw.stats === "object" ? raw.stats : {},
         best: raw.best || null,
         installDismissed: !!raw.installDismissed
@@ -58,6 +59,31 @@
   }
 
   function isLearned(id) { return state.learned.indexOf(id) !== -1; }
+
+  function isSaved(id) { return state.saved.indexOf(id) !== -1; }
+
+  function toggleSaved(id) {
+    var at = state.saved.indexOf(id);
+    if (at === -1) state.saved.push(id);
+    else state.saved.splice(at, 1);
+    save();
+    return at === -1;
+  }
+
+  function itemIndex(id) {
+    for (var i = 0; i < items.length; i += 1) if (items[i].id === id) return i;
+    return 0;
+  }
+
+  function saveButton(id, extraClass) {
+    var on = isSaved(id);
+    return '<button type="button" class="save-btn' + (on ? " save-on" : "") + (extraClass ? " " + extraClass : "") +
+      '" data-action="save" data-id="' + id + '" aria-label="' + (on ? "شيلها من Saved" : "حطها في Saved") + '">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="' + (on ? "currentColor" : "none") +
+      '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M6 3.6h12a1 1 0 0 1 1 1v15.8l-7-4.2-7 4.2V4.6a1 1 0 0 1 1-1Z"/></svg>' +
+      '<span class="save-label">' + (on ? "في Saved" : "حفظ") + "</span></button>";
+  }
 
   function learnedCount() { return state.learned.length; }
 
@@ -215,7 +241,6 @@
   function cardsScreen(start) {
     var index = Math.min(Math.max(Number(start) || 0, 0), items.length - 1);
     var item = items[index];
-    var learned = isLearned(item.id);
     var langs = [
       { tag: "RU", code: "ru-RU", text: item.ru, pron: item.ruP },
       { tag: "IT", code: "it-IT", text: item.it, pron: item.itP },
@@ -239,13 +264,13 @@
         '<div class="progress"><span style="width:' + pct(index + 1, items.length) + '%"></span></div>' +
         '<div class="count-row"><span>بطاقة ' + ar(index + 1) + " من " + ar(items.length) + '</span><span class="count-pill">' + esc(item.sectionTitle) + "</span></div>" +
         '<div class="card-word" id="card-word">' +
+          saveButton(item.id) +
           '<p class="word">' + esc(item.ar) + "</p>" +
-          '<p class="word-sub">' + (learned ? "محفوظة" : "لسه") + "</p>" +
         "</div>" +
         langRows +
-        '<div class="actions">' +
-          '<button type="button" class="btn" data-action="mark" data-id="' + item.id + '" data-index="' + index + '">' + (learned ? "اللي بعدها" : "حفظتها، اللي بعدها") + "</button>" +
-          '<button type="button" class="btn btn-ghost" data-action="prev" data-index="' + index + '">اللي قبلها</button>' +
+        '<div class="actions actions-2">' +
+          '<button type="button" class="btn" data-action="next" data-index="' + index + '">التالي</button>' +
+          '<button type="button" class="btn btn-ghost" data-action="prev" data-index="' + index + '">السابق</button>' +
         "</div>" +
         '<p class="note">الصوت هنا نطق آلي من صوت الجهاز، مش تسجيل بشري. التسجيلات الحقيقية هتتضاف بعد مراجعة النطق.</p>' +
       "</main>" +
@@ -326,7 +351,7 @@
       '<main class="body">' +
         '<div class="progress"><span style="width:' + pct(quiz.step + 1, quiz.questions.length) + '%"></span></div>' +
         '<div class="count-row"><span>سؤال ' + ar(quiz.step + 1) + " من " + ar(quiz.questions.length) + '</span><span class="count-pill">صح ' + ar(quiz.score) + "</span></div>" +
-        '<p class="q">إزاي تقول «' + esc(current.ar) + "» " + current.label + "؟</p>" +
+        '<div class="q-wrap"><p class="q">إزاي تقول «' + esc(current.ar) + "» " + current.label + "؟</p>" + saveButton(current.id, "save-quiz") + "</div>" +
         '<div class="opts">' + options + "</div>" +
         feedback +
         (quiz.picked
@@ -337,11 +362,54 @@
     );
   }
 
+  function savedScreen() {
+    var saved = state.saved.map(function (id) {
+      return items.filter(function (item) { return item.id === id; })[0];
+    }).filter(Boolean);
+
+    if (!saved.length) {
+      return (
+        header("Saved") +
+        '<main class="body">' +
+          '<p class="h">لسه مفيش حاجة محفوظة</p>' +
+          '<p class="p">في أي كلمة أو جملة، دوس علامة الحفظ فوق البطاقة، وهتلاقيها هنا ترجع لها في أي وقت.</p>' +
+          '<div class="actions"><a class="btn" href="#/dept/reception">افتح قسم الاستقبال</a></div>' +
+        "</main>" +
+        nav("saved")
+      );
+    }
+
+    var rows = saved.map(function (item) {
+      return (
+        '<div class="saved-row">' +
+          '<a class="saved-open" href="#/cards/' + itemIndex(item.id) + '">' +
+            '<span class="saved-ar">' + esc(item.ar) + "</span>" +
+            '<span class="saved-ru" dir="ltr">' + esc(item.ru) + "</span>" +
+            '<span class="saved-pron">' + esc(item.ruP) + "</span>" +
+          "</a>" +
+          '<button type="button" class="saved-x" data-action="unsave" data-id="' + item.id + '" aria-label="شيلها من Saved">✕</button>' +
+        "</div>"
+      );
+    }).join("");
+
+    return (
+      header("Saved") +
+      '<main class="body">' +
+        '<p class="h">المحفوظات</p>' +
+        '<p class="p">' + ar(saved.length) + " كلمة وجملة جمعتها بنفسك. دوس على أي واحدة تفتحها وتسمعها.</p>" +
+        '<div class="saved-list">' + rows + "</div>" +
+        '<p class="note">ده سجلك الشخصي، منفصل عن نتيجة الاختبارات. بيتحفظ على جهازك.</p>' +
+      "</main>" +
+      nav("saved")
+    );
+  }
+
   function nav(active) {
     return (
       '<nav class="nav">' +
         '<a class="nav-item' + (active === "home" ? " on" : "") + '" href="#/">الرئيسية</a>' +
         '<a class="nav-item' + (active === "learn" ? " on" : "") + '" href="#/dept/reception">الكلمات</a>' +
+        '<a class="nav-item' + (active === "saved" ? " on" : "") + '" href="#/saved">Saved</a>' +
         '<a class="nav-item' + (active === "quiz" ? " on" : "") + '" href="#/quiz">اختبرني</a>' +
       "</nav>"
     );
@@ -357,6 +425,7 @@
     if (!parts.length) { html = homeScreen(); lastScreen = { name: "home" }; }
     else if (parts[0] === "dept") { html = deptScreen(parts[1]); lastScreen = { name: "dept" }; }
     else if (parts[0] === "cards") { html = cardsScreen(parts[1] || 0); lastScreen = { name: "cards" }; scrollTop = false; }
+    else if (parts[0] === "saved") { html = savedScreen(); lastScreen = { name: "saved" }; }
     else if (parts[0] === "quiz") { html = quizScreen(); lastScreen = { name: "quiz" }; scrollTop = false; }
     else { html = homeScreen(); lastScreen = { name: "home" }; }
     app.innerHTML = html;
@@ -413,11 +482,14 @@
     }
 
     var action = target.getAttribute("data-action");
-    if (action === "mark") {
-      var id = target.getAttribute("data-id");
-      var index = Number(target.getAttribute("data-index"));
-      if (!isLearned(id)) { state.learned.push(id); save(); }
-      go("/cards/" + Math.min(index + 1, items.length - 1));
+    if (action === "save" || action === "unsave") {
+      var savedId = target.getAttribute("data-id");
+      var nowSaved = toggleSaved(savedId);
+      render();
+      toast(nowSaved ? "اتحفظت في Saved" : "اتشالت من Saved");
+    } else if (action === "next") {
+      var nextAt = Number(target.getAttribute("data-index"));
+      go("/cards/" + Math.min(nextAt + 1, items.length - 1));
     } else if (action === "prev") {
       var at = Number(target.getAttribute("data-index"));
       go("/cards/" + Math.max(at - 1, 0));
