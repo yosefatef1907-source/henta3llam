@@ -329,7 +329,7 @@
       if (!items.length) return;
       const seen = items.filter(function (i) { return prog('item', i.id).seen > 0; }).length;
       rows += '<a class="lrow" href="#/c/items/' + s.id + '/0"><div class="g"><b>' + esc(s.title_ar) + '</b>' +
-        '<small>' + items.length + ' مدخل · ' + seen + ' اتشفت</small></div>' +
+        '<small>' + items.length + ' مدخل · ' + seen + ' كلمات تمت قراءتها</small></div>' +
         '<div class="icobtn">' + icon('book', 16) + '</div></a>';
     });
     if (qs.length) rows += '<a class="lrow" href="#/c/questions/' + id + '/0"><div class="g"><b>سؤال وجواب</b><small>' + qs.length + ' سؤال</small></div><div class="icobtn">' + icon('quiz', 16) + '</div></a>';
@@ -492,7 +492,7 @@
     return '<div class="topbar"><div class="avatar">' + esc((p.full_name || '؟').charAt(0)) + '</div>' +
       '<div class="greet"><b>' + esc(p.full_name || 'بدون اسم') + '</b><span>' + esc(dept) + ' · ' + (isAdmin ? 'مدير' : p.role === 'supervisor' ? 'مشرف' : 'موظف') + '</span></div></div>' +
       '<div class="card"><div class="rings"><div class="legend" style="font-size:13.5px">' +
-      '<span>كلمات اتشفت: <b>' + seen + '</b></span><span>إجابات صح: <b>' + correct + '</b></span><span>إجابات غلط: <b>' + wrong + '</b></span>' +
+      '<span>كلمات تمت قراءتها: <b>' + seen + '</b></span><span>إجابات صح: <b>' + correct + '</b></span><span>إجابات غلط: <b>' + wrong + '</b></span>' +
       '<span>محفوظ: <b>' + state.saved.size + '</b></span></div></div></div>' +
       (isAdmin ? '<a class="lrow" href="#/admin"><div class="g"><b>لوحة التحكم</b><small>المحتوى والموظفين</small></div><div class="icobtn">' + icon('gear', 16) + '</div></a>' : '') +
       '<button class="btn ghost wide" data-a="logout" style="margin-top:12px">خروج</button>' +
