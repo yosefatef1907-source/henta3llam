@@ -251,8 +251,9 @@
         '<div class="lrow">' +
           '<span class="lrow-tag">' + line.tag + "</span>" +
           '<div class="lrow-main">' +
-            '<p class="lrow-text" dir="ltr">' + esc(line.text) + "</p>" +
-            (line.pron ? '<p class="lrow-pron">' + esc(line.pron) + "</p>" : "") +
+            (line.pron
+              ? '<p class="lrow-pron">' + esc(line.pron) + '</p><p class="lrow-text" dir="ltr">' + esc(line.text) + "</p>"
+              : '<p class="lrow-text lrow-text-solo" dir="ltr">' + esc(line.text) + "</p>") +
           "</div>" +
           '<div class="lrow-btns">' +
             '<button type="button" class="spk" data-speak="' + esc(line.text) + '" data-lang="' + line.code + '" data-rate="0.95" aria-label="اسمع">' +
@@ -340,8 +341,8 @@
         else if (option.text === quiz.picked) cls += " opt-bad";
       }
       return '<button type="button" class="' + cls + '" data-answer="' + esc(option.text) + '">' +
-        '<span class="opt-text" dir="ltr">' + esc(option.text) + "</span>" +
         '<span class="opt-pron">' + esc(option.pron) + "</span>" +
+        '<span class="opt-text" dir="ltr">' + esc(option.text) + "</span>" +
       "</button>";
     }).join("");
 
@@ -349,8 +350,8 @@
     if (quiz.picked) {
       var correct = quiz.picked === current.answer;
       feedback = '<div class="' + (correct ? "ok" : "bad") + '">' + (correct ? "<p>صح</p>" : "<p>الصح:</p>") +
-        '<p class="fb-text" dir="ltr">' + esc(current.answer) + "</p>" +
         '<p class="fb-pron">' + esc(current.answerPron) + "</p>" +
+        '<p class="fb-text" dir="ltr">' + esc(current.answer) + "</p>" +
       "</div>";
     }
 
@@ -392,8 +393,8 @@
         '<div class="saved-row">' +
           '<a class="saved-open" href="#/cards/' + itemIndex(item.id) + '">' +
             '<span class="saved-ar">' + esc(item.ar) + "</span>" +
-            '<span class="saved-ru" dir="ltr">' + esc(item.ru) + "</span>" +
             '<span class="saved-pron">' + esc(item.ruP) + "</span>" +
+            '<span class="saved-ru" dir="ltr">' + esc(item.ru) + "</span>" +
           "</a>" +
           '<button type="button" class="saved-x" data-action="unsave" data-id="' + item.id + '" aria-label="شيلها من Saved">✕</button>' +
         "</div>"
