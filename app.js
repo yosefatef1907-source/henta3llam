@@ -543,10 +543,22 @@
       if (!email || pass.length < 6) { $('#view').innerHTML = screenAuth('اكتب إيميل وكلمة سر ٦ حروف على الأقل', el.dataset.m); return; }
       try {
         el.disabled = true;
-        if (el.dataset.m === 'up') await api.signUp(email.trim(), pass); else await api.signIn(email.trim(), pass);
+        if (el.dataset.m === 'up') {
+          const r = await api.signUp(email.trim(), pass);
+          if (!r || !r.access_token) {
+            $('#view').innerHTML = screenAuth('بعتنا إيميل تأكيد على ' + email.trim() + '. افتحه واضغط الرابط، وبعدها ارجع هنا وادخل من تاب «دخول».', 'in');
+            return;
+          }
+        } else {
+          await api.signIn(email.trim(), pass);
+        }
         await boot();
       } catch (err) {
-        $('#view').innerHTML = screenAuth(err.message || 'مشكلة في الدخول', el.dataset.m);
+        const m = String((err && err.message) || '');
+        const msg = /rate limit|too many/i.test(m) ? 'الإيميلات اليومية خلصت من عند مزود الخدمة. جرب تاني بعد ساعة، أو ادخل بحساب موجود.'
+          : /already registered|already exists/i.test(m) ? 'الإيميل دا مسجل قبل كدا. جرب تدخل من تاب «دخول».'
+          : (m || 'مشكلة في الدخول');
+        $('#view').innerHTML = screenAuth(msg, el.dataset.m);
       }
       return;
     }
