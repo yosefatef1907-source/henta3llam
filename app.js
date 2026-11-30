@@ -144,12 +144,24 @@
     if (!('speechSynthesis' in window)) { toast('الصوت مش متاح على الجهاز ده'); return; }
     try {
       window.speechSynthesis.cancel();
+      const synth = window.speechSynthesis;
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = lang; u.rate = slow ? 0.6 : 1;
-      const v = (window.speechSynthesis.getVoices() || []).filter(function (x) { return x.lang && x.lang.toLowerCase().indexOf(lang.split('-')[0]) === 0; })[0];
+      u.lang = lang;
+      u.rate = slow ? 0.4 : 0.85;
+      u.pitch = 1;
+      const base = String(lang || '').split('-')[0].toLowerCase();
+      const v = (synth.getVoices() || []).filter(function (x) { return x.lang && x.lang.toLowerCase().indexOf(base) === 0; })[0];
       if (v) u.voice = v;
-      window.speechSynthesis.speak(u);
+      setTimeout(function () { try { synth.speak(u); } catch (e) {} }, 70);
     } catch (e) { toast('الصوت مش متاح'); }
+  }
+
+  // iOS fills the voice list asynchronously; warm it so the first tap already has a voice
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = function () { try { window.speechSynthesis.getVoices(); } catch (e) {} };
+    } catch (e) {}
   }
 
   /* ---------- components ---------- */
@@ -164,7 +176,7 @@
       '<span class="foreign">' + esc(text) + '</span>' +
       '</div>' +
       '<button class="icobtn" data-a="say" data-t="' + esc(text) + '" data-l="' + sayLang + '">' + icon('play', 15) + '</button>' +
-      '<button class="icobtn slow" data-a="say" data-t="' + esc(text) + '" data-l="' + sayLang + '" data-slow="1">×0.5</button>' +
+      '<button class="icobtn slow" data-a="say" data-t="' + esc(text) + '" data-l="' + sayLang + '" data-slow="1">بطيء</button>' +
       '</div>';
   }
 
