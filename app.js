@@ -143,8 +143,8 @@
   function speak(text, lang, slow) {
     if (!('speechSynthesis' in window)) { toast('الصوت مش متاح على الجهاز ده'); return; }
     try {
-      window.speechSynthesis.cancel();
       const synth = window.speechSynthesis;
+      synth.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = lang;
       u.rate = slow ? 0.4 : 0.85;
@@ -152,7 +152,7 @@
       const base = String(lang || '').split('-')[0].toLowerCase();
       const v = (synth.getVoices() || []).filter(function (x) { return x.lang && x.lang.toLowerCase().indexOf(base) === 0; })[0];
       if (v) u.voice = v;
-      setTimeout(function () { try { synth.speak(u); } catch (e) {} }, 70);
+      synth.speak(u);   // stays synchronous: iOS only allows speak() inside the tap gesture
     } catch (e) { toast('الصوت مش متاح'); }
   }
 
