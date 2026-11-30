@@ -382,7 +382,7 @@
       '<button class="btn ghost" data-a="nav" data-i="' + (i - 1) + '" data-k="' + kind + '" data-s="' + scope + '" ' + (i === 0 ? 'disabled' : '') + '>السابق</button>' +
       '<button class="btn primary" data-a="nav" data-i="' + (i + 1) + '" data-k="' + kind + '" data-s="' + scope + '" ' + (i >= list.length - 1 ? 'disabled' : '') + '>التالي</button>' +
       '</div>' +
-      '<div class="progress-line"><span>' + (i + 1) + ' من ' + list.length + '</span><span>اضغط ×0.5 لنطق أبطأ</span></div>' +
+      '<div class="progress-line"><span>' + (i + 1) + ' من ' + list.length + '</span><span>اضغط «بطيء» لنطق أبطأ</span></div>' +
       '<div class="note">الصوت اللي بتسمعه صوت الجهاز الآلي مش تسجيل بشري.</div>' +
       '<a class="hint" href="#/q/' + deptId + '"><span>اختبر نفسك في ' + esc(d.name_ar) + '</span><b>اختبرني ←</b></a>';
   }
