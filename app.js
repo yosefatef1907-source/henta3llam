@@ -108,7 +108,7 @@
     window.speechSynthesis.onvoiceschanged = function () { voiceCache = window.speechSynthesis.getVoices() || []; };
   }
 
-  function speak(text, lang) {
+  function speak(text, lang, rate) {
     if (!("speechSynthesis" in window)) return { ok: false, reason: "المتصفح ده مش بيدعم النطق." };
     var list = voices();
     var voice = list.filter(function (v) { return (v.lang || "").toLowerCase().indexOf(lang.slice(0, 2)) === 0; })[0];
@@ -118,7 +118,7 @@
       var utter = new SpeechSynthesisUtterance(text);
       utter.voice = voice;
       utter.lang = voice.lang;
-      utter.rate = 0.9;
+      utter.rate = rate || 0.95;
       window.speechSynthesis.speak(utter);
       return { ok: true };
     } catch (error) {
@@ -248,31 +248,39 @@
     ];
     var langRows = langs.map(function (line) {
       return (
-        '<section class="lang">' +
-          '<div class="lang-head"><span class="tag">' + line.tag + "</span>" +
-            '<button type="button" class="speak" data-speak="' + esc(line.text) + '" data-lang="' + line.code + '" aria-label="نطق آلي">🔊</button>' +
+        '<div class="lrow">' +
+          '<span class="lrow-tag">' + line.tag + "</span>" +
+          '<div class="lrow-main">' +
+            '<p class="lrow-text" dir="ltr">' + esc(line.text) + "</p>" +
+            (line.pron ? '<p class="lrow-pron">' + esc(line.pron) + "</p>" : "") +
           "</div>" +
-          '<p class="lang-text" dir="ltr">' + esc(line.text) + "</p>" +
-          (line.pron ? '<p class="lang-pron">' + esc(line.pron) + "</p>" : "") +
-        "</section>"
+          '<div class="lrow-btns">' +
+            '<button type="button" class="spk" data-speak="' + esc(line.text) + '" data-lang="' + line.code + '" data-rate="0.95" aria-label="اسمع">' +
+              '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>' +
+            "</button>" +
+            '<button type="button" class="spk spk-slow" data-speak="' + esc(line.text) + '" data-lang="' + line.code + '" data-rate="0.55" aria-label="نطق بطيء">×0.5</button>' +
+          "</div>" +
+        "</div>"
       );
     }).join("");
 
     return (
       header("بطاقة الكلمة", "dept/reception") +
-      '<main class="body">' +
+      '<main class="body body-card">' +
         '<div class="progress"><span style="width:' + pct(index + 1, items.length) + '%"></span></div>' +
         '<div class="count-row"><span>بطاقة ' + ar(index + 1) + " من " + ar(items.length) + '</span><span class="count-pill">' + esc(item.sectionTitle) + "</span></div>" +
-        '<div class="card-word" id="card-word">' +
-          saveButton(item.id) +
-          '<p class="word">' + esc(item.ar) + "</p>" +
+        '<div class="wcard" id="card-word">' +
+          '<div class="wcard-head">' +
+            '<p class="wcard-ar">' + esc(item.ar) + "</p>" +
+            saveButton(item.id, "save-card") +
+          "</div>" +
+          langRows +
         "</div>" +
-        langRows +
         '<div class="actions actions-2">' +
           '<button type="button" class="btn" data-action="next" data-index="' + index + '">التالي</button>' +
           '<button type="button" class="btn btn-ghost" data-action="prev" data-index="' + index + '">السابق</button>' +
         "</div>" +
-        '<p class="note">الصوت هنا نطق آلي من صوت الجهاز، مش تسجيل بشري. التسجيلات الحقيقية هتتضاف بعد مراجعة النطق.</p>' +
+        '<p class="note note-tight">الصوت نطق آلي من صوت الجهاز. زر ×0.5 بيبطّأ النطق. مش تسجيل بشري.</p>' +
       "</main>" +
       nav("learn")
     );
@@ -461,7 +469,7 @@
     if (!target) return;
 
     if (target.hasAttribute("data-speak")) {
-      var result = speak(target.getAttribute("data-speak"), target.getAttribute("data-lang"));
+      var result = speak(target.getAttribute("data-speak"), target.getAttribute("data-lang"), Number(target.getAttribute("data-rate")) || 0.95);
       if (!result.ok) toast(result.reason);
       return;
     }
