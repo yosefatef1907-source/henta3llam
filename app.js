@@ -18,6 +18,9 @@
 
   /* ---------- icons ---------- */
   const ICONS = {
+    chat: '<path d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4V5a2 2 0 0 1 2-2z"/>',
+    next: '<path d="M9 5l7 7-7 7v-4H3v-6h6z"/>',
+    bulb: '<path d="M9 21h6v-2H9v2zm3-19a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
     home: '<path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
     grid: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
     book: '<path d="M6 3h12a2 2 0 0 1 2 2v16l-8-4-8 4V5a2 2 0 0 1 2-2z"/>',
@@ -221,7 +224,7 @@
   const AUD = { index: null, blobs: {}, loading: {}, el: null, cur: '', raf: 0, btn: null };
   (function loadIndex() {
     try {
-      fetch('audio/audio-index.json?v=20').then(function (r) { return r.ok ? r.json() : null; })
+      fetch('audio/audio-index.json?v=21').then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) { if (j && j.clips) AUD.index = j; }).catch(function () {});
     } catch (e) {}
   })();
@@ -229,14 +232,59 @@
   function loadPack(name) {
     if (AUD.blobs[name] || AUD.loading[name]) return;
     AUD.loading[name] = true;
-    fetch('audio/' + name + '.b64.txt?v=20').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
+    fetch('audio/' + name + '.b64.txt?v=21').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
       .then(function (b) { AUD.blobs[name] = URL.createObjectURL(b); delete AUD.loading[name]; })
       .catch(function () { delete AUD.loading[name]; });
+  }
+
+  /* ---------- coach card: expected guest reply, related phrases, tip (lazy per department) ---------- */
+  const COACH = {}, COACHD = {}, cUI = { key: '', tab: 'r', n: 0 };
+  function loadCoach(dept) {
+    if (!dept || COACHD[dept]) return;
+    COACHD[dept] = 'loading';
+    fetch('coach/' + dept + '.json?v=21').then(function (r) { if (!r.ok) throw new Error('coach'); return r.json(); })
+      .then(function (j) {
+        Object.keys(j).forEach(function (k) { COACH[k] = j[k]; });
+        COACHD[dept] = 'ok';
+        const rt = route();
+        if (rt.indexOf('/c/items/') === 0) { render(); }
+      }).catch(function () { COACHD[dept] = 'none'; });
+  }
+  function coachRow(lang, x) {
+    const tag = { ru: 'RU', it: 'IT', en: 'EN' }[lang];
+    const sl = { ru: 'ru-RU', it: 'it-IT', en: 'en-US' }[lang];
+    const t = x[lang], p = x[lang + '_pron'];
+    return '<div class="cr"><span class="tag ' + lang + '">' + tag + '</span><div class="cm">' +
+      (p ? '<span class="cp">' + esc(p) + '</span>' : '') +
+      '<span class="cf' + (p ? '' : ' only') + '">' + esc(t) + '</span></div>' +
+      '<button class="icobtn sm" data-a="say" data-t="' + esc(t) + '" data-l="' + sl + '" aria-label="تشغيل">' + icon('play', 13) + '</button>' +
+      '<button class="icobtn slow sm" data-a="say" data-t="' + esc(t) + '" data-l="' + sl + '" data-slow="1">بطيء</button></div>';
+  }
+  function coachBlock(x) {
+    return '<p class="cax">' + esc(x.ar) + '</p>' + coachRow('ru', x) + coachRow('it', x) + coachRow('en', x);
+  }
+  function coachHTML(row, kind, deptId) {
+    if (kind !== 'items') return '';
+    if (!COACHD[deptId]) loadCoach(deptId);
+    const c = COACH[row.id];
+    if (!c) return '';
+    if (cUI.key !== row.id) { cUI.key = row.id; cUI.tab = 'r'; cUI.n = 0; }
+    const tabs = [['r', 'رد الضيف', 'chat'], ['n', 'جمل مرتبطة', 'next'], ['t', 'نصيحة', 'bulb']].map(function (t) {
+      return '<button class="ct' + (cUI.tab === t[0] ? ' on' : '') + '" data-a="ctab" data-t="' + t[0] + '">' + icon(t[2], 12) + ' ' + t[1] + '</button>';
+    }).join('');
+    let body = '';
+    if (cUI.tab === 'r') body = coachBlock(c.r);
+    else if (cUI.tab === 'n') {
+      body = '<div class="cn">' + c.n.map(function (_, i) { return '<button class="cnb' + (cUI.n === i ? ' on' : '') + '" data-a="cn" data-n="' + i + '">' + (i + 1) + '</button>'; }).join('') + '</div>' + coachBlock(c.n[cUI.n] || c.n[0]);
+    } else body = '<div class="ctip">' + icon('bulb', 15) + '<p>' + esc(c.t) + '</p></div>';
+    return '<div class="coach"><div class="ctabs">' + tabs + '</div>' + body + '</div>';
   }
 
   function rowTexts(row, out) {
     ['ru', 'it', 'en'].forEach(function (l) { if (row[l]) out.push([l, row[l]]); });
     (row.replies || []).forEach(function (r) { rowTexts(r, out); });
+    const c = COACH[row.id];
+    if (c) { [c.r].concat(c.n).forEach(function (x) { ['ru', 'it', 'en'].forEach(function (l) { if (x[l]) out.push([l, x[l]]); }); }); }
   }
   function prefetchPacks(r) {
     if (!AUD.index) { setTimeout(function () { if (AUD.index) prefetchPacks(r); }, 1200); return; }
@@ -550,7 +598,8 @@
       '</div>' +
       '<div class="progress-line"><span>' + (i + 1) + ' من ' + list.length + '</span><span>اضغط «بطيء» لنطق أبطأ</span></div>' +
       '<div class="note">الروسي والإيطالي والإنجليزي بصوت مسجّل واضح وبطيء. العربي بصوت الجهاز.</div>' +
-      '<a class="hint" href="#/q/' + deptId + '"><span>اختبر نفسك في ' + esc(d.name_ar) + '</span><b>اختبرني ←</b></a>';
+      '<a class="hint" href="#/q/' + deptId + '"><span>اختبر نفسك في ' + esc(d.name_ar) + '</span><b>اختبرني ←</b></a>' +
+      coachHTML(row, kind, deptId);
   }
 
   function screenDialogue(scope) {
@@ -759,6 +808,8 @@
 
     if (a === 'logout') { api.logout(); state.profile = null; state.ready = false; location.hash = '#/'; render(); return; }
 
+    if (a === 'ctab') { cUI.tab = el.dataset.t; render(); return; }
+    if (a === 'cn') { cUI.n = parseInt(el.dataset.n, 10) || 0; render(); return; }
     if (a === 'say') { speak(el.dataset.t, el.dataset.l, el.dataset.slow === '1', el); return; }
 
     if (a === 'save') { toggleSaved(el.dataset.k, el.dataset.id); render(); return; }
