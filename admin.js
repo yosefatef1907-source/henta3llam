@@ -84,14 +84,14 @@
     try {
       const d = await api.usage();
       const n = function (v) { return Number(v || 0).toLocaleString('en-US'); };
-      const card = function (label, v) { return '<div class="stat"><b>' + n(v) + '</b><span>' + label + '</span></div>'; };
+      const card = function (label, v, raw) { return '<div class="stat"><b>' + (raw ? esc(String(v)) : n(v)) + '</b><span>' + label + '</span></div>'; };
       const days = d.days || [];
       const max = Math.max.apply(null, days.map(function (x) { return x.users; }).concat([1]));
       const bars = days.map(function (x) { return '<div class="sbar" title="' + esc(String(x.day)) + ': ' + x.users + '"><i style="height:' + Math.max(4, Math.round(60 * x.users / max)) + 'px"></i><small>' + esc(String(x.day).slice(8, 10)) + '</small></div>'; }).join('');
       const bp = d.by_platform || {};
       box.innerHTML = '<div class="card"><div class="note" style="margin:0 0 8px;text-align:right">مستخدمين جدد (أجهزة)</div><div class="statgrid">' + card('النهاردة', d.new_today) + card('آخر ٧ أيام', d.new_7d) + card('آخر ٣٠ يوم', d.new_30d) + '</div></div>' +
         '<div class="card"><div class="note" style="margin:0 0 8px;text-align:right">مستخدمين نشطين</div><div class="statgrid">' + card('النهاردة', d.dau_today) + card('آخر ٧ أيام', d.active_7d) + card('آخر ٣٠ يوم', d.active_30d) + '</div></div>' +
-        '<div class="card"><div class="statgrid">' + card('مرات فتح التطبيق', d.total_opens) + card('أجهزة كلها', d.total_devices) + card('أندرويد / آيفون ويب', (bp.apk || 0) + ' / ' + ((bp.pwa || 0) + (bp.web || 0))) + '</div></div>' +
+        '<div class="card"><div class="statgrid">' + card('مرات فتح التطبيق', d.total_opens) + card('أجهزة كلها', d.total_devices) + card('أندرويد / آيفون ويب', (bp.apk || 0) + ' / ' + ((bp.pwa || 0) + (bp.web || 0)), true) + '</div></div>' +
         '<div class="card"><div class="note" style="margin:0 0 8px;text-align:right">النشطين كل يوم (آخر ١٤ يوم)</div><div class="sbars">' + bars + '</div>' +
         '<div class="note" style="margin-top:8px">العد بالجهاز مش بالشخص. من غير أي بيانات شخصية. نسخة الأندرويد ونسخة الويب بتتعد منفصلين.</div></div>';
     } catch (e) {
