@@ -755,7 +755,7 @@
       '<span>محفوظ: <b>' + state.saved.size + '</b></span></div></div></div>' +
       (isAdmin ? '<a class="lrow" href="#/admin"><div class="g"><b>لوحة التحكم</b><small>المحتوى والموظفين</small></div><div class="icobtn">' + icon('gear', 16) + '</div></a>' : '') +
       '<button class="btn ghost wide" data-a="logout" style="margin-top:12px">خروج</button>' +
-      '<div class="note">Hotel Pro · المحتوى للفندق فقط · الأصوات الأجنبية مسجّلة<br>' + (window.HP_APK ? 'نسخة التطبيق: ' + window.HP_APK.v + ' (أندرويد ' + window.HP_APK.sdk + ')' : 'نسخة الويب') + ' · web v37</div>';
+      '<div class="note">Hotel Pro · المحتوى للفندق فقط · الأصوات الأجنبية مسجّلة<br>' + (window.HP_APK ? 'نسخة التطبيق: ' + window.HP_APK.v + ' (أندرويد ' + window.HP_APK.sdk + ')' : 'نسخة الويب') + ' · web v38</div>';
   }
 
   /* ---------- render ---------- */
