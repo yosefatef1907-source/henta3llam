@@ -224,7 +224,7 @@
   const AUD = { index: null, blobs: {}, loading: {}, el: null, cur: '', raf: 0, btn: null };
   (function loadIndex() {
     try {
-      fetch('audio/audio-index.json?v=35').then(function (r) { return r.ok ? r.json() : null; })
+      fetch('audio/audio-index.json?v=36').then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) { if (j && j.clips) AUD.index = j; }).catch(function () {});
     } catch (e) {}
   })();
@@ -232,7 +232,7 @@
   function loadPack(name) {
     if (AUD.blobs[name] || AUD.loading[name]) return;
     AUD.loading[name] = true;
-    fetch('audio/' + name + '.b64.txt?v=35').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
+    fetch('audio/' + name + '.b64.txt?v=36').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
       .then(function (b) { AUD.blobs[name] = URL.createObjectURL(b); delete AUD.loading[name]; })
       .catch(function () { delete AUD.loading[name]; });
   }
@@ -242,7 +242,7 @@
   function loadCoach(dept) {
     if (!dept || COACHD[dept]) return;
     COACHD[dept] = 'loading';
-    fetch('coach/' + dept + '.json?v=35').then(function (r) { if (!r.ok) throw new Error('coach'); return r.json(); })
+    fetch('coach/' + dept + '.json?v=36').then(function (r) { if (!r.ok) throw new Error('coach'); return r.json(); })
       .then(function (j) {
         Object.keys(j).forEach(function (k) { COACH[k] = j[k]; });
         COACHD[dept] = 'ok';
@@ -431,8 +431,31 @@
   }
 
   /* ---------- screens ---------- */
+  function screenForgot(err, ok) {
+    return '<div class="auth">' +
+      '<div class="brand"><div class="mark">HP</div><div class="bt"><b>Hotel Pro</b><span>استرجاع كلمة السر</span></div></div>' +
+      (err ? '<div class="err">' + esc(err) + '</div>' : '') +
+      (ok ? '<div class="note" style="color:#1F6F5C;font-weight:600">' + esc(ok) + '</div>' : '') +
+      '<div class="card">' +
+      '<p class="lead">اكتب الإيميل بتاعك وهنبعتلك رابط تختار منه كلمة سر جديدة.</p>' +
+      '<div class="field"><label>الإيميل</label><input id="auth-email" type="email" inputmode="email" autocomplete="email" placeholder="name@hotel.com" value="' + esc(state.forgotEmail || '') + '"></div>' +
+      '<button class="btn primary wide" data-a="sendreset">ابعتلي الرابط</button>' +
+      '<button class="btn ghost wide" data-a="mode" data-m="in" style="margin-top:10px">رجوع للدخول</button>' +
+      '</div></div>';
+  }
+  function screenReset(err) {
+    return '<div class="auth">' +
+      '<div class="brand"><div class="mark">HP</div><div class="bt"><b>Hotel Pro</b><span>كلمة سر جديدة</span></div></div>' +
+      (err ? '<div class="err">' + esc(err) + '</div>' : '') +
+      '<div class="card">' +
+      '<div class="field"><label>كلمة السر الجديدة</label><input id="new-pass" type="password" autocomplete="new-password" placeholder="٦ حروف على الأقل"></div>' +
+      '<button class="btn primary wide" data-a="setnewpass">حفظ وادخل</button>' +
+      '</div></div>';
+  }
+
   function screenAuth(err, mode) {
     mode = mode || 'in';
+    if (mode === 'forgot') return screenForgot(err || state.recoveryNote);
     return '<div class="auth">' +
       '<div class="brand"><div class="mark">HP</div><div class="bt"><b>Hotel Pro</b><span>لغات الضيوف: روسي · إيطالي · إنجليزي</span></div></div>' +
       (err ? '<div class="err">' + esc(err) + '</div>' : '') +
@@ -442,6 +465,7 @@
       '<div class="field"><label>الإيميل</label><input id="auth-email" type="email" inputmode="email" autocomplete="email" placeholder="name@hotel.com"></div>' +
       '<div class="field"><label>كلمة السر</label><input id="auth-pass" type="password" autocomplete="current-password" placeholder="٦ حروف على الأقل"></div>' +
       '<button class="btn primary wide" data-a="auth" data-m="' + mode + '">' + (mode === 'in' ? 'دخول' : 'إنشاء الحساب') + '</button>' +
+      (mode === 'in' ? '<button class="btn ghost wide" data-a="mode" data-m="forgot" style="margin-top:10px">نسيت كلمة السر؟</button>' : '') +
       '</div>' +
       '<div class="note">المحتوى للفندق فقط. لو معاك كود الفندق هتدخله بعد الحساب.</div>' +
       '</div>';
@@ -731,7 +755,7 @@
       '<span>محفوظ: <b>' + state.saved.size + '</b></span></div></div></div>' +
       (isAdmin ? '<a class="lrow" href="#/admin"><div class="g"><b>لوحة التحكم</b><small>المحتوى والموظفين</small></div><div class="icobtn">' + icon('gear', 16) + '</div></a>' : '') +
       '<button class="btn ghost wide" data-a="logout" style="margin-top:12px">خروج</button>' +
-      '<div class="note">Hotel Pro · المحتوى للفندق فقط · الأصوات الأجنبية مسجّلة<br>' + (window.HP_APK ? 'نسخة التطبيق: ' + window.HP_APK.v + ' (أندرويد ' + window.HP_APK.sdk + ')' : 'نسخة الويب') + ' · web v34</div>';
+      '<div class="note">Hotel Pro · المحتوى للفندق فقط · الأصوات الأجنبية مسجّلة<br>' + (window.HP_APK ? 'نسخة التطبيق: ' + window.HP_APK.v + ' (أندرويد ' + window.HP_APK.sdk + ')' : 'نسخة الويب') + ' · web v36</div>';
   }
 
   /* ---------- render ---------- */
@@ -740,6 +764,7 @@
   function render() {
     const view = $('#view');
     if (!view) return;
+    if (state.recovery) { view.innerHTML = screenReset(state.recoveryErr); return; }
     if (!api.session()) { view.innerHTML = screenAuth(null, state.authMode || 'in'); return; }
     if (!state.ready) { view.innerHTML = '<div class="card"><div class="skel" style="height:22px;width:60%"></div><div class="skel"></div><div class="skel" style="width:80%"></div></div>'; return; }
     if (!state.profile || !state.profile.approved) { view.innerHTML = screenJoin(state.joinErr); return; }
@@ -772,6 +797,35 @@
     const a = el.dataset.a;
 
     if (a === 'mode') { state.authMode = el.dataset.m; render(); return; }
+
+    if (a === 'sendreset') {
+      const em = (($('#auth-email') || {}).value || '').trim();
+      state.forgotEmail = em;
+      if (!em) { $('#view').innerHTML = screenForgot('اكتب الإيميل الأول'); return; }
+      try {
+        el.disabled = true;
+        await api.recover(em);
+        $('#view').innerHTML = screenForgot(null, 'لو الإيميل مسجل، هيوصلك رابط خلال دقيقة. افتحه من نفس الموبايل (شوف الـ Spam كمان).');
+      } catch (err) {
+        const m = String((err && err.message) || '');
+        $('#view').innerHTML = screenForgot(/rate limit|too many|seconds/i.test(m) ? 'استنى شوية وجرب تاني (فيه حد لعدد الإيميلات).' : (m || 'مشكلة، جرب تاني'));
+      }
+      return;
+    }
+    if (a === 'setnewpass') {
+      const np = ($('#new-pass') || {}).value || '';
+      if (np.length < 6) { state.recoveryErr = 'كلمة السر ٦ حروف على الأقل'; render(); return; }
+      try {
+        el.disabled = true;
+        await api.finishRecovery(state.recovery.access, state.recovery.refresh, np);
+        state.recovery = null; state.recoveryErr = null; state.authMode = 'in';
+        await boot();
+      } catch (err) {
+        state.recoveryErr = /expired|invalid|jwt/i.test(String(err.message)) ? 'الرابط انتهى. اطلب رابط جديد من «نسيت كلمة السر؟»' : (err.message || 'مشكلة، جرب تاني');
+        render();
+      }
+      return;
+    }
 
     if (a === 'auth') {
       const email = ($('#auth-email') || {}).value || '';
@@ -863,8 +917,21 @@
   window.addEventListener('offline', function () { state.online = false; render(); });
 
   /* ---------- boot ---------- */
+  function readRecovery() {
+    const h = location.hash || '';
+    if (h.indexOf('access_token=') < 0 && h.indexOf('error_code=') < 0) return;
+    const p = new URLSearchParams(h.replace(/^#\/?/, ''));
+    if (p.get('type') === 'recovery' && p.get('access_token')) {
+      state.recovery = { access: p.get('access_token'), refresh: p.get('refresh_token') || '' };
+    } else if (p.get('error_code') || p.get('error')) {
+      state.authMode = 'forgot'; state.recoveryNote = 'الرابط انتهى أو اتفتح قبل كدا. اطلب رابط جديد.';
+    } else return;
+    history.replaceState(null, '', location.pathname + '#/');
+  }
   async function boot() {
+    readRecovery();
     loadLocal();
+    if (state.recovery) { state.ready = true; render(); return; }
     const sess = api.session();
     if (sess && sess.access_token === 'mock' && !api.mock) { api.logout(); }
     if (!api.session()) { state.ready = true; render(); return; }
