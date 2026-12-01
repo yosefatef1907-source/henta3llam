@@ -221,7 +221,7 @@
   const AUD = { index: null, blobs: {}, loading: {}, el: null, cur: '', raf: 0, btn: null };
   (function loadIndex() {
     try {
-      fetch('audio/audio-index.json?v=19').then(function (r) { return r.ok ? r.json() : null; })
+      fetch('audio/audio-index.json?v=20').then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) { if (j && j.clips) AUD.index = j; }).catch(function () {});
     } catch (e) {}
   })();
@@ -229,7 +229,7 @@
   function loadPack(name) {
     if (AUD.blobs[name] || AUD.loading[name]) return;
     AUD.loading[name] = true;
-    fetch('audio/' + name + '.b64.txt?v=19').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
+    fetch('audio/' + name + '.b64.txt?v=20').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
       .then(function (b) { AUD.blobs[name] = URL.createObjectURL(b); delete AUD.loading[name]; })
       .catch(function () { delete AUD.loading[name]; });
   }
@@ -451,7 +451,7 @@
       '<div class="bar"><i style="width:' + (deptTotal(lastDept.id) ? Math.round(100 * deptSeen(lastDept.id) / deptTotal(lastDept.id)) : 0) + '%"></i></div>' +
       '<a class="go" href="#/d/' + lastDept.id + '">كمّل ←</a></div>'
     ) : (
-      '<div class="hero" style="background:linear-gradient(135deg,#123B49,#1B5568)"><div class="petal"></div>' +
+      '<div class="hero" style="background:linear-gradient(135deg,#43284F,#5C3A6B)"><div class="petal"></div>' +
       '<div class="lbl">ابدأ من هنا</div><h3>الاستقبال</h3><div class="sub">أول قسم وأكتر واحد بيتكلم مع الضيوف</div>' +
       '<div class="bar"><i style="width:0%"></i></div><a class="go" href="#/d/reception">ابدأ ←</a></div>'
     );
@@ -537,7 +537,7 @@
     i = Math.max(0, Math.min(list.length - 1, parseInt(i || 0, 10) || 0));
     const row = list[i];
     const deptId = kind === 'items' ? (state.idx.sections[scope] || {}).department_id : (kind === 'questions' ? scope : (state.idx.dialogues[scope] || {}).department_id);
-    const d = state.idx.dept[deptId] || { name_ar: '', accent: '#123B49' };
+    const d = state.idx.dept[deptId] || { name_ar: '', accent: '#43284F' };
     const last = { dept: deptId, kind: kind, scope: scope, i: i }; setls(S.last, last);
     const seenKey = kind + '|' + scope + '|' + i;
     if (lastSeen !== seenKey) { lastSeen = seenKey; bumpSeen(kind, row.id); }
