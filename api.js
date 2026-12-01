@@ -108,6 +108,29 @@
     return d;
   };
 
+  /* anonymous usage counter: random per-device id, no personal data. Fails silently. */
+  api.track = function (kind, platform) {
+    try {
+      if (MOCK) return;
+      if (localStorage.getItem('hp_ev_off') && Date.now() - +localStorage.getItem('hp_ev_off') < 6 * 3600 * 1000) return;
+      let id = localStorage.getItem('hp_aid');
+      if (!id) { id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('d' + Math.random().toString(36).slice(2) + Date.now().toString(36)); localStorage.setItem('hp_aid', id); }
+      const send = function (k) {
+        fetch(CFG.url + '/rest/v1/hp_events', { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: JSON.stringify({ anon_id: id, kind: k, platform: platform || 'web' }), keepalive: true })
+          .then(function (r) { if (r.ok && k === 'first_open') localStorage.setItem('hp_first_sent', '1'); if (!r.ok && (r.status === 404 || r.status === 401 || r.status === 403 || r.status === 400)) localStorage.setItem('hp_ev_off', String(Date.now())); })
+          .catch(function () {});
+      };
+      if (!localStorage.getItem('hp_first_sent')) send('first_open');
+      send(kind || 'open');
+    } catch (e) {}
+  };
+  api.usage = async function () {
+    if (MOCK) { const t = new Date(); const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(t - i * 864e5); days.push({ day: d.toISOString().slice(0, 10), opens: 20 + ((i * 7) % 13), users: 6 + ((i * 5) % 7) }); }
+      return { total_opens: 412, total_devices: 57, new_today: 3, new_7d: 14, new_30d: 57, dau_today: 9, active_7d: 31, active_30d: 52, by_platform: { apk: 21, pwa: 11, web: 25 }, days: days }; }
+    return req('/rest/v1/rpc/hp_usage_stats', { method: 'POST', body: {} });
+  };
+
   api.userId = function () { const s = getSession(); return s && s.user ? s.user.id : null; };
   api.email = function () { const s = getSession(); return s && s.user ? s.user.email : ''; };
 
