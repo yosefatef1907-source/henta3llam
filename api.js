@@ -93,6 +93,21 @@
     return d;
   };
 
+  /* password reset by email (Supabase recover) */
+  api.recover = async function (email) {
+    if (MOCK) return {};
+    const back = location.origin + location.pathname;
+    return req('/auth/v1/recover?redirect_to=' + encodeURIComponent(back), { method: 'POST', body: { email: email } });
+  };
+  api.finishRecovery = async function (access, refresh, password) {
+    if (MOCK) { setSession({ access_token: 'mock', refresh_token: 'mock', user: { id: 'u-reset', email: 'reset' }, at: Date.now() }); return {}; }
+    const r = await fetch(CFG.url + '/auth/v1/user', { method: 'PUT', headers: { apikey: CFG.key, 'Content-Type': 'application/json', Authorization: 'Bearer ' + access }, body: JSON.stringify({ password: password }) });
+    const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch (e) {}
+    if (!r.ok) { const e = new Error((d && (d.message || d.msg || d.error_description)) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+    setSession({ access_token: access, refresh_token: refresh || '', user: d, at: Date.now() });
+    return d;
+  };
+
   api.userId = function () { const s = getSession(); return s && s.user ? s.user.id : null; };
   api.email = function () { const s = getSession(); return s && s.user ? s.user.email : ''; };
 
