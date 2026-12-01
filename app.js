@@ -224,7 +224,7 @@
   const AUD = { index: null, blobs: {}, loading: {}, el: null, cur: '', raf: 0, btn: null };
   (function loadIndex() {
     try {
-      fetch('audio/audio-index.json?v=30').then(function (r) { return r.ok ? r.json() : null; })
+      fetch('audio/audio-index.json?v=31').then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) { if (j && j.clips) AUD.index = j; }).catch(function () {});
     } catch (e) {}
   })();
@@ -232,7 +232,7 @@
   function loadPack(name) {
     if (AUD.blobs[name] || AUD.loading[name]) return;
     AUD.loading[name] = true;
-    fetch('audio/' + name + '.b64.txt?v=30').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
+    fetch('audio/' + name + '.b64.txt?v=31').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
       .then(function (b) { AUD.blobs[name] = URL.createObjectURL(b); delete AUD.loading[name]; })
       .catch(function () { delete AUD.loading[name]; });
   }
@@ -242,7 +242,7 @@
   function loadCoach(dept) {
     if (!dept || COACHD[dept]) return;
     COACHD[dept] = 'loading';
-    fetch('coach/' + dept + '.json?v=30').then(function (r) { if (!r.ok) throw new Error('coach'); return r.json(); })
+    fetch('coach/' + dept + '.json?v=31').then(function (r) { if (!r.ok) throw new Error('coach'); return r.json(); })
       .then(function (j) {
         Object.keys(j).forEach(function (k) { COACH[k] = j[k]; });
         COACHD[dept] = 'ok';
@@ -327,7 +327,7 @@
       a.playbackRate = slow ? 0.7 : 1;
     };
     AUD.btn = btn; setPlaying(btn, true);
-    const fail = function () { stopClip(); speakDevice(text, lang, slow, btn); };
+    const fail = function () { stopClip(); toast('تعذر تشغيل الصوت، جرب تاني'); };
     if (AUD.cur !== url) {
       AUD.cur = url; a.muted = true; a.src = url;
       a.addEventListener('loadedmetadata', function once() { a.removeEventListener('loadedmetadata', once); go(); }, false);
@@ -348,8 +348,18 @@
   }
 
   function speak(text, lang, slow, btn) {
+    // recorded voice only: never the robotic device voice
     if (playClip(text, lang, slow, btn)) return;
-    speakDevice(text, lang, slow, btn);
+    const base = String(lang || '').split('-')[0].toLowerCase();
+    const ents = AUD.index && AUD.index.clips[base + sha1hex(base + '\u0001' + String(text || '').trim()).slice(0, 12)];
+    if (!ents) { toast('التسجيل الصوتي للجملة دي لسه مش جاهز'); return; }
+    setPlaying(btn, true);
+    let tries = 0;
+    (function wait() {
+      if (AUD.blobs[ents[0][0]] || ents.some(function (e) { return AUD.blobs[e[0]]; })) { setPlaying(btn, false); if (!playClip(text, lang, slow, btn)) toast('تعذر تشغيل الصوت، جرب تاني'); return; }
+      if (++tries > 100) { setPlaying(btn, false); toast('النت بطيء، جرب تاني'); return; }
+      loadPack(ents[0][0]); setTimeout(wait, 100);
+    })();
   }
 
   // iOS fills the voice list asynchronously; warm it so the first tap already has a voice
@@ -382,9 +392,7 @@
     row.replies.forEach(function (r) {
       h += '<div class="rep">' +
         '<div class="rep-top"><span class="who">' + esc(r.role_ar || '') + '</span>' +
-        '<button class="icobtn" data-a="say" data-t="' + esc(r.ar) + '" data-l="ar-EG">' + icon('play', 15) + '</button>' +
-        '<button class="icobtn slow" data-a="say" data-t="' + esc(r.ar) + '" data-l="ar-EG" data-slow="1">بطيء</button></div>' +
-        '<div class="rep-ar">' + esc(r.ar) + '</div>' +
+        '</div>' +
         langRow('ru', r.ru, r.ru_pron, 'question', row.id) +
         langRow('it', r.it, r.it_pron, 'question', row.id) +
         langRow('en', r.en, '', 'question', row.id) +
