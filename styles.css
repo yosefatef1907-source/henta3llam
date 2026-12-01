@@ -259,3 +259,13 @@ html,body{max-width:100vw;overflow-x:hidden}
 
 /* APK on Android 15+: app draws under the status bar/cutout, so pad the top by its real height */
 html.apk35 body{padding-top:max(var(--sbt,0px),env(safe-area-inset-top))}
+
+/* usage stats */
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#FBF6EE;border-radius:14px;padding:10px 6px;text-align:center}
+.stat b{display:block;font-size:20px;color:#43284F}
+.stat span{display:block;font-size:11px;color:#6b6b6b;margin-top:2px}
+.sbars{display:flex;align-items:flex-end;gap:4px;height:84px;direction:ltr}
+.sbar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
+.sbar i{display:block;width:100%;background:#43284F;border-radius:4px 4px 0 0}
+.sbar small{font-size:9px;color:#6b6b6b}
