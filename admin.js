@@ -52,11 +52,13 @@
     if (!S.profile || S.profile.role !== 'admin') return '<div class="empty"><b>لوحة التحكم للمدير بس</b>اطلب من المدير يفتح لك الصلاحية</div>';
     const depts = (S.content ? S.content.departments : []).slice().sort(function (a, b) { return a.sort_order - b.sort_order; });
     const tabs = '<div class="tabs"><button data-a="atab" data-t="content" class="' + (st.tab === 'content' ? 'on' : '') + '">المحتوى</button>' +
-      '<button data-a="atab" data-t="staff" class="' + (st.tab === 'staff' ? 'on' : '') + '">الموظفين</button></div>';
+      '<button data-a="atab" data-t="staff" class="' + (st.tab === 'staff' ? 'on' : '') + '">الموظفين</button>' +
+      '<button data-a="atab" data-t="stats" class="' + (st.tab === 'stats' ? 'on' : '') + '">الإحصائيات</button></div>';
     const head = '<a class="back" href="#/me">' + icon('back', 16) + ' حسابي</a>' +
       '<div class="topbar"><div class="greet"><b>لوحة التحكم</b><span>إضافة وتعديل المحتوى ومتابعة الموظفين</span></div></div>' +
       (st.msg ? '<div class="okmsg">' + esc(st.msg) + '</div>' : '');
     if (st.tab === 'staff') return head + tabs + staffHTML();
+    if (st.tab === 'stats') return head + tabs + '<div id="stats-box"><div class="skel"></div><div class="skel" style="width:70%"></div></div>';
     const opts = depts.map(function (d) {
       const n = itemsOf(d.id).length;
       return '<option value="' + d.id + '" ' + (st.dept === d.id ? 'selected' : '') + '>' + esc(d.name_ar) + ' (' + n + ')</option>';
@@ -76,6 +78,28 @@
   }
 
   let staffCache = null;
+  async function loadStats() {
+    const box = document.getElementById('stats-box');
+    if (!box) return;
+    try {
+      const d = await api.usage();
+      const n = function (v) { return Number(v || 0).toLocaleString('en-US'); };
+      const card = function (label, v) { return '<div class="stat"><b>' + n(v) + '</b><span>' + label + '</span></div>'; };
+      const days = d.days || [];
+      const max = Math.max.apply(null, days.map(function (x) { return x.users; }).concat([1]));
+      const bars = days.map(function (x) { return '<div class="sbar" title="' + esc(String(x.day)) + ': ' + x.users + '"><i style="height:' + Math.max(4, Math.round(60 * x.users / max)) + 'px"></i><small>' + esc(String(x.day).slice(8, 10)) + '</small></div>'; }).join('');
+      const bp = d.by_platform || {};
+      box.innerHTML = '<div class="card"><div class="note" style="margin:0 0 8px;text-align:right">مستخدمين جدد (أجهزة)</div><div class="statgrid">' + card('النهاردة', d.new_today) + card('آخر ٧ أيام', d.new_7d) + card('آخر ٣٠ يوم', d.new_30d) + '</div></div>' +
+        '<div class="card"><div class="note" style="margin:0 0 8px;text-align:right">مستخدمين نشطين</div><div class="statgrid">' + card('النهاردة', d.dau_today) + card('آخر ٧ أيام', d.active_7d) + card('آخر ٣٠ يوم', d.active_30d) + '</div></div>' +
+        '<div class="card"><div class="statgrid">' + card('مرات فتح التطبيق', d.total_opens) + card('أجهزة كلها', d.total_devices) + card('أندرويد / آيفون ويب', (bp.apk || 0) + ' / ' + ((bp.pwa || 0) + (bp.web || 0))) + '</div></div>' +
+        '<div class="card"><div class="note" style="margin:0 0 8px;text-align:right">النشطين كل يوم (آخر ١٤ يوم)</div><div class="sbars">' + bars + '</div>' +
+        '<div class="note" style="margin-top:8px">العد بالجهاز مش بالشخص. من غير أي بيانات شخصية. نسخة الأندرويد ونسخة الويب بتتعد منفصلين.</div></div>';
+    } catch (e) {
+      const m = String((e && e.message) || '');
+      box.innerHTML = '<div class="empty"><b>' + (/hp_usage_stats|not allowed|404|PGRST|schema cache|does not exist/i.test(m) ? 'عداد الاستخدام لسه متفعلش' : 'مشكلة في التحميل') + '</b>الجدول محتاج خطوة واحدة في Supabase. بعد ما تتعمل، الأرقام هتظهر هنا.</div>';
+    }
+  }
+
   async function loadStaff() {
     const box = document.getElementById('staff-box');
     if (!box) return;
@@ -130,7 +154,7 @@
   }
 
   A.screen = screen;
-  A.afterRender = function (r) { if (r.indexOf('/admin') === 0 && st.tab === 'staff') loadStaff(); };
+  A.afterRender = function (r) { if (r.indexOf('/admin') === 0 && st.tab === 'staff') loadStaff(); if (r.indexOf('/admin') === 0 && st.tab === 'stats') loadStats(); };
 
   A.click = function (a, el, e) {
     if (!a || a.charAt(0) !== 'a') return false;
