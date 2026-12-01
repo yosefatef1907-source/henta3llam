@@ -252,3 +252,7 @@ html{background:#F6EDDC}
   .app:has(>.coach) .actions .btn{padding-top:11px;padding-bottom:11px}
   .app:has(>.coach)>.card .row{padding-top:5px;padding-bottom:5px}
 }
+
+/* iOS: inputs under 16px make Safari zoom in on focus and stay zoomed */
+input,select,textarea{font-size:16px !important}
+html,body{max-width:100vw;overflow-x:hidden}
