@@ -221,7 +221,7 @@
   const AUD = { index: null, blobs: {}, loading: {}, el: null, cur: '', raf: 0, btn: null };
   (function loadIndex() {
     try {
-      fetch('audio/audio-index.json?v=18').then(function (r) { return r.ok ? r.json() : null; })
+      fetch('audio/audio-index.json?v=19').then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) { if (j && j.clips) AUD.index = j; }).catch(function () {});
     } catch (e) {}
   })();
@@ -229,7 +229,7 @@
   function loadPack(name) {
     if (AUD.blobs[name] || AUD.loading[name]) return;
     AUD.loading[name] = true;
-    fetch('audio/' + name + '.b64.txt?v=18').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
+    fetch('audio/' + name + '.b64.txt?v=19').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
       .then(function (b) { AUD.blobs[name] = URL.createObjectURL(b); delete AUD.loading[name]; })
       .catch(function () { delete AUD.loading[name]; });
   }
