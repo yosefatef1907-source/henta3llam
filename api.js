@@ -112,13 +112,13 @@
   api.track = function (kind, platform) {
     try {
       if (MOCK) return;
-      if (localStorage.getItem('hp_ev_off') && Date.now() - +localStorage.getItem('hp_ev_off') < 6 * 3600 * 1000) return;
+      if (localStorage.getItem('hp_ev_off') && Date.now() - +localStorage.getItem('hp_ev_off') < 3600 * 1000) return;
       let id = localStorage.getItem('hp_aid');
       if (!id) { id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('d' + Math.random().toString(36).slice(2) + Date.now().toString(36)); localStorage.setItem('hp_aid', id); }
       const send = function (k) {
         fetch(CFG.url + '/rest/v1/hp_events', { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
           body: JSON.stringify({ anon_id: id, kind: k, platform: platform || 'web' }), keepalive: true })
-          .then(function (r) { if (r.ok && k === 'first_open') localStorage.setItem('hp_first_sent', '1'); if (!r.ok && (r.status === 404 || r.status === 401 || r.status === 403 || r.status === 400)) localStorage.setItem('hp_ev_off', String(Date.now())); })
+          .then(function (r) { if ((r.ok || r.status === 409) && k === 'first_open') localStorage.setItem('hp_first_sent', '1'); if (!r.ok && (r.status === 404 || r.status === 401 || r.status === 403 || r.status === 400)) localStorage.setItem('hp_ev_off', String(Date.now())); })
           .catch(function () {});
       };
       if (!localStorage.getItem('hp_first_sent')) send('first_open');
