@@ -166,7 +166,7 @@
     }
   }
 
-  function speak(text, lang, slow, btn) {
+  function speakDevice(text, lang, slow, btn) {
     if (!('speechSynthesis' in window)) { toast('الصوت مش متاح على الجهاز ده'); return; }
     // show the playing state straight away, so a tap always gives a visible answer
     setPlaying(btn, true);
@@ -192,6 +192,116 @@
       synth.speak(u);   // stays synchronous: iOS only allows speak() inside the tap gesture
       setTimeout(stop, Math.max(2500, String(text || '').length * 130));
     } catch (e) { stop(); toast('الصوت مش متاح'); }
+  }
+
+
+  /* ---------- recorded voice (packs) ---------- */
+  function sha1hex(str) {
+    const b = new TextEncoder().encode(str);
+    const l = b.length, n = (((l + 8) >> 6) + 1) << 4, w = new Uint32Array(n);
+    for (let i = 0; i < l; i++) w[i >> 2] |= b[i] << (24 - 8 * (i & 3));
+    w[l >> 2] |= 0x80 << (24 - 8 * (l & 3)); w[n - 1] = l * 8;
+    let h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0;
+    const x = new Uint32Array(80);
+    const rol = function (v, s) { return (v << s) | (v >>> (32 - s)); };
+    for (let i = 0; i < n; i += 16) {
+      for (let j = 0; j < 80; j++) x[j] = j < 16 ? w[i + j] : rol(x[j - 3] ^ x[j - 8] ^ x[j - 14] ^ x[j - 16], 1);
+      let a = h0, bb = h1, c = h2, d = h3, e = h4;
+      for (let j = 0; j < 80; j++) {
+        const f = j < 20 ? (bb & c) | (~bb & d) : j < 40 ? bb ^ c ^ d : j < 60 ? (bb & c) | (bb & d) | (c & d) : bb ^ c ^ d;
+        const k = j < 20 ? 0x5A827999 : j < 40 ? 0x6ED9EBA1 : j < 60 ? 0x8F1BBCDC : 0xCA62C1D6;
+        const tmp = (rol(a, 5) + f + e + k + x[j]) | 0;
+        e = d; d = c; c = rol(bb, 30); bb = a; a = tmp;
+      }
+      h0 = (h0 + a) | 0; h1 = (h1 + bb) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+    }
+    return [h0, h1, h2, h3, h4].map(function (v) { return ('00000000' + (v >>> 0).toString(16)).slice(-8); }).join('');
+  }
+
+  const AUD = { index: null, blobs: {}, loading: {}, el: null, cur: '', raf: 0, btn: null };
+  (function loadIndex() {
+    try {
+      fetch('audio/audio-index.json?v=18').then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (j && j.clips) AUD.index = j; }).catch(function () {});
+    } catch (e) {}
+  })();
+
+  function loadPack(name) {
+    if (AUD.blobs[name] || AUD.loading[name]) return;
+    AUD.loading[name] = true;
+    fetch('audio/' + name + '.b64.txt?v=18').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
+      .then(function (b) { AUD.blobs[name] = URL.createObjectURL(b); delete AUD.loading[name]; })
+      .catch(function () { delete AUD.loading[name]; });
+  }
+
+  function rowTexts(row, out) {
+    ['ru', 'it', 'en'].forEach(function (l) { if (row[l]) out.push([l, row[l]]); });
+    (row.replies || []).forEach(function (r) { rowTexts(r, out); });
+  }
+  function prefetchPacks(r) {
+    if (!AUD.index) { setTimeout(function () { if (AUD.index) prefetchPacks(r); }, 1200); return; }
+    const p = r.split('/'), I = state.idx || {};
+    let list = null, from = parseInt(p[4], 10) || 0, span = 6;
+    if (p[1] === 'c' && p[2] === 'items') list = I.itemsBySection[p[3]];
+    else if (p[1] === 'c' && p[2] === 'questions') list = I.questionsByDept[p[3]];
+    else if (p[1] === 'c' && p[2] === 'lines') { list = I.linesByDialogue[p[3]]; span = 8; }
+    if (!list) return;
+    const texts = [];
+    list.slice(from, from + span).forEach(function (row) { rowTexts(row, texts); });
+    texts.forEach(function (x) {
+      const ents = AUD.index.clips[x[0] + sha1hex(x[0] + '\u0001' + String(x[1]).trim()).slice(0, 12)];
+      if (ents) loadPack(ents[0][0]);
+    });
+  }
+
+  function stopClip() {
+    if (AUD.raf) { cancelAnimationFrame(AUD.raf); AUD.raf = 0; }
+    if (AUD.el) { try { AUD.el.pause(); } catch (e) {} }
+    if (AUD.btn) { setPlaying(AUD.btn, false); AUD.btn = null; }
+  }
+
+  function playClip(text, lang, slow, btn) {
+    if (!AUD.index) return false;
+    const base = String(lang || '').split('-')[0].toLowerCase();
+    if (base !== 'ru' && base !== 'it' && base !== 'en') return false;
+    const ents = AUD.index.clips[base + sha1hex(base + '\u0001' + String(text || '').trim()).slice(0, 12)];
+    if (!ents) return false;
+    let ent = null;
+    for (let i = 0; i < ents.length; i++) { if (AUD.blobs[ents[i][0]]) { ent = ents[i]; break; } }
+    if (!ent) { loadPack(ents[0][0]); return false; }
+    try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+    stopClip();
+    if (!AUD.el) AUD.el = new Audio();
+    const a = AUD.el, url = AUD.blobs[ent[0]], start = ent[1], end = ent[1] + ent[2];
+    const go = function () {
+      a.currentTime = start;
+      a.muted = false;
+      a.playbackRate = slow ? 0.7 : 1;
+    };
+    AUD.btn = btn; setPlaying(btn, true);
+    const fail = function () { stopClip(); speakDevice(text, lang, slow, btn); };
+    if (AUD.cur !== url) {
+      AUD.cur = url; a.muted = true; a.src = url;
+      a.addEventListener('loadedmetadata', function once() { a.removeEventListener('loadedmetadata', once); go(); }, false);
+      try { a.currentTime = start; } catch (e) {}
+    } else { go(); }
+    a.onerror = fail;
+    a.playbackRate = slow ? 0.7 : 1;
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch(fail);
+    if (AUD.cur === url && a.readyState >= 1) go();
+    const tick = function () {
+      if (a.paused && a.currentTime < start) { AUD.raf = requestAnimationFrame(tick); return; }
+      if (a.currentTime >= end - 0.02 || a.ended) { stopClip(); return; }
+      AUD.raf = requestAnimationFrame(tick);
+    };
+    AUD.raf = requestAnimationFrame(tick);
+    return true;
+  }
+
+  function speak(text, lang, slow, btn) {
+    if (playClip(text, lang, slow, btn)) return;
+    speakDevice(text, lang, slow, btn);
   }
 
   // iOS fills the voice list asynchronously; warm it so the first tap already has a voice
@@ -439,7 +549,7 @@
       '<button class="btn primary" data-a="nav" data-i="' + (i + 1) + '" data-k="' + kind + '" data-s="' + scope + '" ' + (i >= list.length - 1 ? 'disabled' : '') + '>التالي</button>' +
       '</div>' +
       '<div class="progress-line"><span>' + (i + 1) + ' من ' + list.length + '</span><span>اضغط «بطيء» لنطق أبطأ</span></div>' +
-      '<div class="note">الصوت اللي بتسمعه صوت الجهاز الآلي مش تسجيل بشري.</div>' +
+      '<div class="note">الروسي والإيطالي والإنجليزي بصوت مسجّل واضح وبطيء. العربي بصوت الجهاز.</div>' +
       '<a class="hint" href="#/q/' + deptId + '"><span>اختبر نفسك في ' + esc(d.name_ar) + '</span><b>اختبرني ←</b></a>';
   }
 
@@ -564,7 +674,7 @@
       '<span>محفوظ: <b>' + state.saved.size + '</b></span></div></div></div>' +
       (isAdmin ? '<a class="lrow" href="#/admin"><div class="g"><b>لوحة التحكم</b><small>المحتوى والموظفين</small></div><div class="icobtn">' + icon('gear', 16) + '</div></a>' : '') +
       '<button class="btn ghost wide" data-a="logout" style="margin-top:12px">خروج</button>' +
-      '<div class="note">Hotel Pro · المحتوى للفندق فقط · الصوت صوت الجهاز الآلي</div>';
+      '<div class="note">Hotel Pro · المحتوى للفندق فقط · الأصوات الأجنبية مسجّلة، والعربي بصوت الجهاز</div>';
   }
 
   /* ---------- render ---------- */
@@ -578,6 +688,7 @@
     if (!state.profile || !state.profile.approved) { view.innerHTML = screenJoin(state.joinErr); return; }
 
     const r = route();
+    prefetchPacks(r);
     let html = '';
     if (r === '/' || r === '') html = screenHome();
     else if (r === '/depts') html = screenDepts();
@@ -727,7 +838,7 @@
     if (api.mock && new URLSearchParams(location.search).has('qstart')) { quiz = buildQuiz('reception'); if (quiz) { quiz.dept = 'reception'; render(); } }
   }
 
-  window.HPApp = { state: state, render: render, boot: boot, toast: toast, esc: esc, icon: icon, prog: prog, key: key, toggleSaved: toggleSaved, deptTotal: deptTotal, deptSeen: deptSeen, deptItems: deptItems, api: api };
+  window.HPApp = { speak: speak, _aud: AUD, state: state, render: render, boot: boot, toast: toast, esc: esc, icon: icon, prog: prog, key: key, toggleSaved: toggleSaved, deptTotal: deptTotal, deptSeen: deptSeen, deptItems: deptItems, api: api };
   document.addEventListener('DOMContentLoaded', boot);
   if (document.readyState !== 'loading') boot();
 })();
