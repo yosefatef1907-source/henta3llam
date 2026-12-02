@@ -89,6 +89,9 @@
     return { kind: 'phone', id: d };
   };
 
+  /* phone login rides on email+password auth: the phone maps to an internal synthetic email. */
+  api.phoneEmail = function (phone) { return 'hotelpro.staff.' + String(phone).replace('+', '') + '@gmail.com'; };
+
   api.signUp = async function (rawId, password) {
     const nid = api.normId(rawId);
     if (MOCK) {
@@ -97,8 +100,8 @@
       return { access_token: 'mock', user: { id: 'u-' + k } };
     }
     if (!nid) throw new Error('bad identifier');
-    const body = nid.kind === 'email' ? { email: nid.id, password: password } : { phone: nid.id, password: password };
-    const d = await req('/auth/v1/signup', { method: 'POST', body: body });
+    const em = nid.kind === 'email' ? nid.id : api.phoneEmail(nid.id);
+    const d = await req('/auth/v1/signup', { method: 'POST', body: { email: em, password: password } });
     if (d && d.access_token) setSession({ access_token: d.access_token, refresh_token: d.refresh_token, user: d.user, at: Date.now() });
     return d;
   };
@@ -111,8 +114,8 @@
       return { user: { id: 'u-' + k } };
     }
     if (!nid) throw new Error('bad identifier');
-    const body = nid.kind === 'email' ? { email: nid.id, password: password } : { phone: nid.id, password: password };
-    const d = await req('/auth/v1/token?grant_type=password', { method: 'POST', body: body });
+    const em = nid.kind === 'email' ? nid.id : api.phoneEmail(nid.id);
+    const d = await req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: em, password: password } });
     setSession({ access_token: d.access_token, refresh_token: d.refresh_token, user: d.user, at: Date.now() });
     return d;
   };
