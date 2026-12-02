@@ -224,7 +224,7 @@
   const AUD = { index: null, blobs: {}, loading: {}, el: null, cur: '', raf: 0, btn: null };
   (function loadIndex() {
     try {
-      fetch('audio/audio-index.json?v=41').then(function (r) { return r.ok ? r.json() : null; })
+      fetch('audio/audio-index.json?v=42').then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) { if (j && j.clips) AUD.index = j; }).catch(function () {});
     } catch (e) {}
   })();
@@ -232,7 +232,7 @@
   function loadPack(name) {
     if (AUD.blobs[name] || AUD.loading[name]) return;
     AUD.loading[name] = true;
-    fetch('audio/' + name + '.b64.txt?v=41').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
+    fetch('audio/' + name + '.b64.txt?v=42').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
       .then(function (b) { AUD.blobs[name] = URL.createObjectURL(b); delete AUD.loading[name]; })
       .catch(function () { delete AUD.loading[name]; });
   }
@@ -242,7 +242,7 @@
   function loadCoach(dept) {
     if (!dept || COACHD[dept]) return;
     COACHD[dept] = 'loading';
-    fetch('coach/' + dept + '.json?v=41').then(function (r) { if (!r.ok) throw new Error('coach'); return r.json(); })
+    fetch('coach/' + dept + '.json?v=42').then(function (r) { if (!r.ok) throw new Error('coach'); return r.json(); })
       .then(function (j) {
         Object.keys(j).forEach(function (k) { COACH[k] = j[k]; });
         COACHD[dept] = 'ok';
@@ -468,7 +468,9 @@
       '<button class="btn primary wide" data-a="auth" data-m="' + mode + '">' + (mode === 'in' ? 'دخول' : 'إنشاء الحساب') + '</button>' +
       (mode === 'in' ? '<button class="btn ghost wide" data-a="mode" data-m="forgot" style="margin-top:10px">نسيت كلمة السر؟</button>' : '') +
       '</div>' +
-      '<div class="note">الموظفين يدخلوا برقم الموبايل، والإدارة بالإيميل. لو معاك كود الفندق هتدخله بعد الحساب.</div>' +
+      (mode === 'up'
+        ? '<div class="note">التسجيل برقم الموبايل لسه بيتجهز. سجّل بإيميلك دلوقتي، أو اطلب من إدارة الفندق تعملك حساب. كود الفندق هتدخله بعد الحساب.</div>'
+        : '<div class="note">الموظفين يدخلوا برقم الموبايل، والإدارة بالإيميل. لو معاك كود الفندق هتدخله بعد الحساب.</div>') +
       '</div>';
   }
 
@@ -756,7 +758,7 @@
       '<span>محفوظ: <b>' + state.saved.size + '</b></span></div></div></div>' +
       (isAdmin ? '<a class="lrow" href="#/admin"><div class="g"><b>لوحة التحكم</b><small>المحتوى والموظفين</small></div><div class="icobtn">' + icon('gear', 16) + '</div></a>' : '') +
       '<button class="btn ghost wide" data-a="logout" style="margin-top:12px">خروج</button>' +
-      '<div class="note">Hotel Pro · المحتوى للفندق فقط · الأصوات الأجنبية مسجّلة<br>' + (window.HP_APK ? 'نسخة التطبيق: ' + window.HP_APK.v + ' (أندرويد ' + window.HP_APK.sdk + ')' : 'نسخة الويب') + ' · web v41</div>';
+      '<div class="note">Hotel Pro · المحتوى للفندق فقط · الأصوات الأجنبية مسجّلة<br>' + (window.HP_APK ? 'نسخة التطبيق: ' + window.HP_APK.v + ' (أندرويد ' + window.HP_APK.sdk + ')' : 'نسخة الويب') + ' · web v42</div>';
   }
 
   /* ---------- render ---------- */
@@ -835,6 +837,10 @@
       if (!nid || pass.length < 6) { $('#view').innerHTML = screenAuth('اكتب رقم موبايل صحيح (01xxxxxxxxx) أو إيميل، وكلمة سر ٦ حروف على الأقل', el.dataset.m); return; }
       try {
         el.disabled = true;
+        if (el.dataset.m === 'up' && nid.kind === 'phone') {
+          $('#view').innerHTML = screenAuth('التسجيل برقم الموبايل لسه بيتجهز ومش متاح دلوقتي. سجّل بإيميلك من نفس الشاشة، أو اسأل إدارة الفندق يعملولك حساب.', 'up');
+          return;
+        }
         if (el.dataset.m === 'up') {
           const r = await api.signUp(idRaw, pass);
           if (!r || !r.access_token) {
