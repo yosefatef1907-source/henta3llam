@@ -73,24 +73,53 @@
   }
 
   /* ---------------- auth ---------------- */
-  api.signUp = async function (email, password) {
-    if (MOCK) {
-      setSession({ access_token: 'mock', refresh_token: 'mock', user: { id: 'u-' + email, email: email }, at: Date.now() });
-      return { user: { id: 'u-' + email, email: email } };
+  /* identifier: Egyptian mobile (01xxxxxxxxx) / international (+...) or email */
+  api.normId = function (raw) {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    if (s.indexOf('@') > 0) return { kind: 'email', id: s.toLowerCase() };
+    let d = s.replace(/[\s\-()]/g, '');
+    if (d.indexOf('00') === 0) d = '+' + d.slice(2);
+    if (d.charAt(0) !== '+') {
+      if (d.indexOf('01') === 0 && d.length === 11) d = '+2' + d;
+      else if (d.indexOf('20') === 0 && d.length === 12) d = '+' + d;
+      else if (/^\d{8,15}$/.test(d)) d = '+' + d;
     }
-    const d = await req('/auth/v1/signup', { method: 'POST', body: { email: email, password: password } });
+    if (!/^\+\d{8,15}$/.test(d)) return null;
+    return { kind: 'phone', id: d };
+  };
+
+  api.signUp = async function (rawId, password) {
+    const nid = api.normId(rawId);
+    if (MOCK) {
+      const k = nid ? nid.id : rawId;
+      setSession({ access_token: 'mock', refresh_token: 'mock', user: { id: 'u-' + k, phone: nid && nid.kind === 'phone' ? nid.id : undefined }, at: Date.now() });
+      return { access_token: 'mock', user: { id: 'u-' + k } };
+    }
+    if (!nid) throw new Error('bad identifier');
+    const body = nid.kind === 'email' ? { email: nid.id, password: password } : { phone: nid.id, password: password };
+    const d = await req('/auth/v1/signup', { method: 'POST', body: body });
     if (d && d.access_token) setSession({ access_token: d.access_token, refresh_token: d.refresh_token, user: d.user, at: Date.now() });
     return d;
   };
 
-  api.signIn = async function (email, password) {
+  api.signIn = async function (rawId, password) {
+    const nid = api.normId(rawId);
     if (MOCK) {
-      setSession({ access_token: 'mock', refresh_token: 'mock', user: { id: 'u-' + email, email: email }, at: Date.now() });
-      return { user: { id: 'u-' + email, email: email } };
+      const k = nid ? nid.id : rawId;
+      setSession({ access_token: 'mock', refresh_token: 'mock', user: { id: 'u-' + k }, at: Date.now() });
+      return { user: { id: 'u-' + k } };
     }
-    const d = await req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } });
+    if (!nid) throw new Error('bad identifier');
+    const body = nid.kind === 'email' ? { email: nid.id, password: password } : { phone: nid.id, password: password };
+    const d = await req('/auth/v1/token?grant_type=password', { method: 'POST', body: body });
     setSession({ access_token: d.access_token, refresh_token: d.refresh_token, user: d.user, at: Date.now() });
     return d;
+  };
+
+  api.adminResetPassword = async function (userId, newPassword) {
+    if (MOCK) return {};
+    await req('/rest/v1/rpc/hp_admin_reset_password', { method: 'POST', body: { p_user: userId, p_password: newPassword } });
   };
 
   /* password reset by email (Supabase recover) */
