@@ -115,7 +115,7 @@
         const acc = (p.correct + p.wrong) ? Math.round(100 * p.correct / (p.correct + p.wrong)) + '%' : '—';
         return '<tr><td>' + esc(p.full_name || '—') + '</td><td>' + esc(p.department || '—') + '</td>' +
           '<td>' + (p.approved ? 'مفعّل' : 'موقوف') + '</td><td>' + p.seen + '</td><td>' + acc + '</td>' +
-          '<td><button class="icobtn" style="width:auto;padding:0 8px;font-size:11px" data-a="aapprove" data-id="' + p.id + '" data-v="' + (p.approved ? '0' : '1') + '">' + (p.approved ? 'إيقاف' : 'تفعيل') + '</button></td></tr>';
+          '<td><button class="icobtn" style="width:auto;padding:0 8px;font-size:11px" data-a="aapprove" data-id="' + p.id + '" data-v="' + (p.approved ? '0' : '1') + '">' + (p.approved ? 'إيقاف' : 'تفعيل') + '</button>' + (p.role === 'admin' ? '' : ' <button class="icobtn" style="width:auto;padding:0 8px;font-size:11px" data-a="areset" data-id="' + p.id + '" data-n="' + esc(p.full_name || '') + '">باسورد جديد</button>') + '</td></tr>';
       }).join('');
       box.innerHTML = '<table class="tbl"><thead><tr><th>الاسم</th><th>القسم</th><th>الحالة</th><th>مدخلات</th><th>الدقة</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
     } catch (e) {
@@ -210,6 +210,23 @@
     if (a === 'aapprove') {
       api.setApproved(el.dataset.id, el.dataset.v === '1').then(function () { loadStaff(); })
         .catch(function (err) { window.HPApp.toast(err.message); });
+      return true;
+    }
+    if (a === 'areset') {
+      const uid = el.dataset.id, nm = el.dataset.n || 'الموظف';
+      if (!confirm('تعمل باسورد جديد لـ ' + nm + '؟ الباسورد القديم هيبطل وهيحتاج يدخل بالجديد.')) return true;
+      const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+      const rnd = new Uint32Array(8); crypto.getRandomValues(rnd);
+      let pw = ''; for (let i = 0; i < 8; i++) pw += chars[rnd[i] % chars.length];
+      el.disabled = true;
+      api.adminResetPassword(uid, pw).then(function () {
+        const box = document.getElementById('staff-box');
+        if (box) box.insertAdjacentHTML('afterbegin', '<div class="card" style="text-align:center;border:2px solid #43284F"><div class="note">الباسورد الجديد لـ ' + esc(nm) + ' - بيظهر مرة واحدة بس:</div><div style="font-size:28px;font-weight:700;letter-spacing:2px;direction:ltr;margin:6px 0">' + pw + '</div><div class="note">ابعته للموظف. هيدخل بيه على طول.</div></div>');
+      }).catch(function (err) {
+        const m = String((err && err.message) || '');
+        window.HPApp.toast(/hp_admin_reset_password|schema cache|does not exist|not allowed/i.test(m) ? 'صلاحية تغيير الباسورد لسه متفعلش - خطوة SQL في Supabase' : (m || 'مشكلة'));
+        el.disabled = false;
+      });
       return true;
     }
     if (a === 'acsv') { csv(); return true; }
