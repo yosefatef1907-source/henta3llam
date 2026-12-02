@@ -852,6 +852,7 @@
         const msg = /rate limit|too many/i.test(m) ? 'استنى شوية وجرب تاني (فيه حد لعدد المحاولات).'
           : /already registered|already exists/i.test(m) ? 'ده مسجل قبل كدا. جرب تدخل من تاب «دخول».'
           : /invalid login/i.test(m) ? 'الرقم أو الإيميل أو كلمة السر غلط.'
+          : /not confirmed/i.test(m) ? 'الحساب لسه محتاج تفعيل من الإدارة.'
           : /bad identifier/i.test(m) ? 'اكتب رقم موبايل صحيح (01xxxxxxxxx) أو إيميل.'
           : (m || 'مشكلة في الدخول');
         $('#view').innerHTML = screenAuth(msg, el.dataset.m);
