@@ -224,7 +224,7 @@
   const AUD = { index: null, blobs: {}, loading: {}, el: null, cur: '', raf: 0, btn: null };
   (function loadIndex() {
     try {
-      fetch('audio/audio-index.json?v=39').then(function (r) { return r.ok ? r.json() : null; })
+      fetch('audio/audio-index.json?v=40').then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) { if (j && j.clips) AUD.index = j; }).catch(function () {});
     } catch (e) {}
   })();
@@ -232,7 +232,7 @@
   function loadPack(name) {
     if (AUD.blobs[name] || AUD.loading[name]) return;
     AUD.loading[name] = true;
-    fetch('audio/' + name + '.b64.txt?v=39').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
+    fetch('audio/' + name + '.b64.txt?v=40').then(function (r) { if (!r.ok) throw new Error('pack'); return r.text(); }).then(function (t) { var bin = atob(t), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'audio/mpeg' }); })
       .then(function (b) { AUD.blobs[name] = URL.createObjectURL(b); delete AUD.loading[name]; })
       .catch(function () { delete AUD.loading[name]; });
   }
@@ -242,7 +242,7 @@
   function loadCoach(dept) {
     if (!dept || COACHD[dept]) return;
     COACHD[dept] = 'loading';
-    fetch('coach/' + dept + '.json?v=39').then(function (r) { if (!r.ok) throw new Error('coach'); return r.json(); })
+    fetch('coach/' + dept + '.json?v=40').then(function (r) { if (!r.ok) throw new Error('coach'); return r.json(); })
       .then(function (j) {
         Object.keys(j).forEach(function (k) { COACH[k] = j[k]; });
         COACHD[dept] = 'ok';
@@ -437,7 +437,8 @@
       (err ? '<div class="err">' + esc(err) + '</div>' : '') +
       (ok ? '<div class="note" style="color:#1F6F5C;font-weight:600">' + esc(ok) + '</div>' : '') +
       '<div class="card">' +
-      '<p class="lead">اكتب الإيميل بتاعك وهنبعتلك رابط تختار منه كلمة سر جديدة.</p>' +
+      '<p class="lead">استرجاع الإيميل متاح لحسابات الإدارة بس. اكتب الإيميل وهنبعتلك رابط تختار منه كلمة سر جديدة.</p>' +
+      '<div class="note" style="margin:0 0 10px">لو بتدخل برقم موبايل (الموظفين): اسأل مديرك يديك باسورد جديد من لوحة التحكم.</div>' +
       '<div class="field"><label>الإيميل</label><input id="auth-email" type="email" inputmode="email" autocomplete="email" placeholder="name@hotel.com" value="' + esc(state.forgotEmail || '') + '"></div>' +
       '<button class="btn primary wide" data-a="sendreset">ابعتلي الرابط</button>' +
       '<button class="btn ghost wide" data-a="mode" data-m="in" style="margin-top:10px">رجوع للدخول</button>' +
@@ -462,12 +463,12 @@
       '<div class="tabs"><button data-a="mode" data-m="in" class="' + (mode === 'in' ? 'on' : '') + '">دخول</button>' +
       '<button data-a="mode" data-m="up" class="' + (mode === 'up' ? 'on' : '') + '">حساب جديد</button></div>' +
       '<div class="card">' +
-      '<div class="field"><label>الإيميل</label><input id="auth-email" type="email" inputmode="email" autocomplete="email" placeholder="name@hotel.com"></div>' +
+      '<div class="field"><label>رقم الموبايل أو الإيميل</label><input id="auth-id" inputmode="tel" autocomplete="username" placeholder="01xxxxxxxxx للموظفين"></div>' +
       '<div class="field"><label>كلمة السر</label><input id="auth-pass" type="password" autocomplete="current-password" placeholder="٦ حروف على الأقل"></div>' +
       '<button class="btn primary wide" data-a="auth" data-m="' + mode + '">' + (mode === 'in' ? 'دخول' : 'إنشاء الحساب') + '</button>' +
       (mode === 'in' ? '<button class="btn ghost wide" data-a="mode" data-m="forgot" style="margin-top:10px">نسيت كلمة السر؟</button>' : '') +
       '</div>' +
-      '<div class="note">المحتوى للفندق فقط. لو معاك كود الفندق هتدخله بعد الحساب.</div>' +
+      '<div class="note">الموظفين يدخلوا برقم الموبايل، والإدارة بالإيميل. لو معاك كود الفندق هتدخله بعد الحساب.</div>' +
       '</div>';
   }
 
@@ -755,7 +756,7 @@
       '<span>محفوظ: <b>' + state.saved.size + '</b></span></div></div></div>' +
       (isAdmin ? '<a class="lrow" href="#/admin"><div class="g"><b>لوحة التحكم</b><small>المحتوى والموظفين</small></div><div class="icobtn">' + icon('gear', 16) + '</div></a>' : '') +
       '<button class="btn ghost wide" data-a="logout" style="margin-top:12px">خروج</button>' +
-      '<div class="note">Hotel Pro · المحتوى للفندق فقط · الأصوات الأجنبية مسجّلة<br>' + (window.HP_APK ? 'نسخة التطبيق: ' + window.HP_APK.v + ' (أندرويد ' + window.HP_APK.sdk + ')' : 'نسخة الويب') + ' · web v39</div>';
+      '<div class="note">Hotel Pro · المحتوى للفندق فقط · الأصوات الأجنبية مسجّلة<br>' + (window.HP_APK ? 'نسخة التطبيق: ' + window.HP_APK.v + ' (أندرويد ' + window.HP_APK.sdk + ')' : 'نسخة الويب') + ' · web v40</div>';
   }
 
   /* ---------- render ---------- */
@@ -828,25 +829,31 @@
     }
 
     if (a === 'auth') {
-      const email = ($('#auth-email') || {}).value || '';
+      const idRaw = ($('#auth-id') || {}).value || '';
       const pass = ($('#auth-pass') || {}).value || '';
-      if (!email || pass.length < 6) { $('#view').innerHTML = screenAuth('اكتب إيميل وكلمة سر ٦ حروف على الأقل', el.dataset.m); return; }
+      const nid = api.normId(idRaw);
+      if (!nid || pass.length < 6) { $('#view').innerHTML = screenAuth('اكتب رقم موبايل صحيح (01xxxxxxxxx) أو إيميل، وكلمة سر ٦ حروف على الأقل', el.dataset.m); return; }
       try {
         el.disabled = true;
         if (el.dataset.m === 'up') {
-          const r = await api.signUp(email.trim(), pass);
+          const r = await api.signUp(idRaw, pass);
           if (!r || !r.access_token) {
-            $('#view').innerHTML = screenAuth('بعتنا إيميل تأكيد على ' + email.trim() + '. افتحه واضغط الرابط، وبعدها ارجع هنا وادخل من تاب «دخول».', 'in');
+            $('#view').innerHTML = nid.kind === 'email'
+              ? screenAuth('بعتنا إيميل تأكيد على ' + nid.id + '. افتحه واضغط الرابط، وبعدها ارجع هنا وادخل من تاب «دخول».', 'in')
+              : screenAuth('الحساب اتعمل. ادخل بيه من تاب «دخول».', 'in');
             return;
           }
         } else {
-          await api.signIn(email.trim(), pass);
+          await api.signIn(idRaw, pass);
         }
         await boot();
       } catch (err) {
         const m = String((err && err.message) || '');
-        const msg = /rate limit|too many/i.test(m) ? 'الإيميلات اليومية خلصت من عند مزود الخدمة. جرب تاني بعد ساعة، أو ادخل بحساب موجود.'
-          : /already registered|already exists/i.test(m) ? 'الإيميل دا مسجل قبل كدا. جرب تدخل من تاب «دخول».'
+        const msg = /rate limit|too many/i.test(m) ? 'استنى شوية وجرب تاني (فيه حد لعدد المحاولات).'
+          : /already registered|already exists/i.test(m) ? 'ده مسجل قبل كدا. جرب تدخل من تاب «دخول».'
+          : /invalid login/i.test(m) ? 'الرقم أو الإيميل أو كلمة السر غلط.'
+          : /phone|provider|unsupported/i.test(m) ? 'الدخول بالموبايل لسه متفعلش. الإدارة تكمّل خطوة التفعيل.'
+          : /bad identifier/i.test(m) ? 'اكتب رقم موبايل صحيح (01xxxxxxxxx) أو إيميل.'
           : (m || 'مشكلة في الدخول');
         $('#view').innerHTML = screenAuth(msg, el.dataset.m);
       }
